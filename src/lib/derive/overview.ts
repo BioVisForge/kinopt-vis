@@ -1,6 +1,7 @@
 /** Facts for the Overview tiles, from the KinOpt tables (pure; unit-tested on the synthetic bundle). */
 import type { LoadedBundle } from '../model/bundle'
 import { bool, num, str } from '../transforms/table'
+import { checkParameterOrder } from './starts'
 
 export interface OverviewFacts {
   objective: number | null
@@ -26,6 +27,8 @@ export interface OverviewFacts {
   betas: number
   timePoints: number
   knockouts: number | null
+  /** manifest.parameter_order_sha256 matches the α / β tables (KinOpt's parameter labels). */
+  parameterOrderOk: boolean
 }
 
 const passCount = (b: (boolean | null)[]) => ({ passed: b.filter((x) => x === true).length, total: b.length })
@@ -69,5 +72,6 @@ export async function overviewFacts(b: LoadedBundle): Promise<OverviewFacts> {
     betas: rw.rows,
     timePoints: new Set(num(est, 'time')).size,
     knockouts: b.tableEntry('knockouts')?.rows ?? null,
+    parameterOrderOk: (await checkParameterOrder(b)).ok,
   }
 }

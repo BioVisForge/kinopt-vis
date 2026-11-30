@@ -42,6 +42,11 @@ import KoSite from './control/KoSite.svelte'
 import NetAlpha from './network/Alpha.svelte'
 import NetDag from './network/Dag.svelte'
 import NetDegree from './network/Degree.svelte'
+import MsRank from './starts/Rank.svelte'
+import MsConvergence from './starts/Convergence.svelte'
+import MsSpread from './starts/Spread.svelte'
+import MsDominance from './starts/Dominance.svelte'
+import MsKkt from './starts/Kkt.svelte'
 import Constraints from './diag/Constraints.svelte'
 import Kkt from './diag/Kkt.svelte'
 import KktMult from './diag/KktMult.svelte'
@@ -185,6 +190,23 @@ export const PANELS: PanelDef[] = [
   { id: 'net-degree', topic: 'network', title: 'Node degree', requires: [{ table: 'network_nodes', columns: ['node', 'kind', 'degree'] }], minSchema: '1.0',
     source: { fn: 'kinopt.analysis.network_nodes', audit: ['network_nodes'] },
     description: 'How many targets each kinase reaches and how many kinases each target has.', component: NetDegree },
+
+  // ------------------------------------------------------------------ starts & identifiability
+  { id: 'ms-rank', topic: 'starts', title: 'Objective by start', requires: [{ table: 'multistart', columns: ['start', 'objective', 'success', 'residual', 'accepted', 'selected'] }], minSchema: '1.0',
+    source: { fn: 'kinopt.local.exporter.plotout.plot_multistart_summary_runtime_overlay', audit: ['C6', 'B7', 'B12'] },
+    description: 'Final objective of every start by rank, coloured by status (accepted, converged but not accepted, not converged); the selected start ringed.', component: MsRank },
+  { id: 'ms-convergence', topic: 'starts', title: 'Convergence per start', requires: [{ table: 'convergence', columns: ['start', 'rank', 'delta_from_best', 'constr_violation', 'runtime_s', 'param_l2_norm', 'success'] }], minSchema: '1.0',
+    source: { fn: 'kinopt multistart summary', audit: ['B12'] },
+    description: 'Gap to the best objective, constraint violation, run time and parameter norm of every start.', component: MsConvergence },
+  { id: 'ms-spread', topic: 'starts', title: 'Spread of α and β over near-best starts', requires: [{ table: 'multistart_parameters', columns: ['start', 'parameter', 'protein', 'psite', 'kinase', 'component', 'value'] }, { table: 'multistart', columns: ['start', 'objective', 'accepted', 'selected'] }], minSchema: '1.0',
+    source: { fn: null, audit: ['N4', 'B8'] },
+    description: 'Range of every weight over the accepted starts within a tolerance of the best objective: which weights the data determine and which vary freely.', component: MsSpread },
+  { id: 'ms-dominance', topic: 'starts', title: 'Dominant kinase across starts', requires: [{ table: 'multistart_parameters', columns: ['start', 'parameter', 'protein', 'psite', 'kinase', 'component', 'value'] }, { table: 'multistart', columns: ['start', 'accepted', 'selected'] }, { table: 'kinase_series', columns: ['kinase', 'component', 'time', 'value'] }, ALPHA, BETA], minSchema: '1.0',
+    source: { fn: 'kinopt.analysis.target_dominance (recomputed per start)', audit: ['B9'] },
+    description: 'Each site’s dominant kinase in every start, recomputed from that start’s weights; sites where the starts disagree first.', component: MsDominance },
+  { id: 'ms-kkt', topic: 'starts', title: 'KKT and feasibility per start', requires: [{ table: 'multistart', columns: ['start', 'residual', 'kkt_stationarity', 'kkt_passed', 'selected'] }], minSchema: '1.0',
+    source: { fn: 'kinopt.optimality (per start)', audit: ['B10'] },
+    description: 'KKT stationarity and constraint residual of every start against KinOpt’s acceptance tolerances.', component: MsKkt },
 
   // ------------------------------------------------------------------ diagnostics
   { id: 'diag-constraints', topic: 'diag', title: 'Constraint checks', requires: [{ table: 'constraint_checks', columns: ['check', 'label', 'residual', 'tolerance', 'passed'] }], minSchema: '1.0',

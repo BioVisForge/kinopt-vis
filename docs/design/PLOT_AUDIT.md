@@ -153,10 +153,10 @@ Limits found (no contract change needed for the viewer; filed on KinOpt):
 | C19, A13–A15 | `net-alpha` | done (PR #12) |
 | A16 / S9 | `net-control-dag` | done (PR #12) |
 | — | `net-degree` | done (PR #12) |
-| C6, B7, B12 | `ms-rank`, `ms-convergence` | open |
-| N4, B8 | `ms-spread` | open |
-| B9 | `ms-dominance` | open |
-| B10 | `ms-kkt` | open |
+| C6, B7, B12 | `ms-rank`, `ms-convergence` | done (PR #13) |
+| N4, B8 | `ms-spread` | done (PR #13) |
+| B9 | `ms-dominance` | done (PR #13) |
+| B10 | `ms-kkt` | done (PR #13) |
 | C20, N8, B11 | `diag-constraints` | done (PR #4) |
 | B11 | `diag-kkt`, `diag-kkt-mult`, `diag-reconstruction` | done (PR #10) |
 | B13 | `diag-negative` | done (PR #10) |
