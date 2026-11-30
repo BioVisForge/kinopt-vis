@@ -49,6 +49,6 @@ export function applyContract(manifest: unknown): ContractResult {
     throw new ContractError(`manifest.json does not match bundle schema ${adapter.contract}.`, 'invalid-manifest', details)
   }
   if (newer) notices.push(`Bundle schema ${v.raw} is newer than this viewer knows (${v.major}.${adapter.maxKnownMinor}); unknown tables and columns are ignored or shown as raw data.`)
-  if (adapter.provisional) notices.push(`Validated against the provisional contract ${adapter.contract} (KinOpt 0.11.0 release branch; the release tag is not out yet).`)
+  if (adapter.provisional) notices.push(`Validated against the provisional contract ${adapter.contract} (not from a KinOpt release tag).`)
   return { meta: adapter.toMeta(m), contract: adapter.contract, provisional: adapter.provisional, notices }
 }

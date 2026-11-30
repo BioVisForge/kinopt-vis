@@ -1,5 +1,5 @@
 # Python needed to regenerate the fixtures (tests/fixtures/make_fixtures.py) and compare them
-# (tests/fixtures/compare_fixtures.py). KinOpt is pinned to the commit the contract is vendored from
-# (contracts/kinopt/1.0/SOURCE.md); replace the line with kinopt==0.11.0 once 0.11.0 is on PyPI.
-kinopt @ git+https://github.com/bibymaths/KinOpt@fee1b11654a23f4bf99cd2090902e7b3387facc7
+# (tests/fixtures/compare_fixtures.py). KinOpt is pinned to the release the contract is vendored from
+# (contracts/kinopt/1.0/SOURCE.md).
+kinopt==0.11.0
 pyarrow==24.0.0
