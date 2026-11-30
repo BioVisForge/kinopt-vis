@@ -61,4 +61,4 @@
     </Plot>
   </div>
 {/if}
-<style>.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }</style>
+<style>.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }</style>

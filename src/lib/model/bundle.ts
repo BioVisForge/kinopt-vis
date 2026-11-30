@@ -150,8 +150,18 @@ export class LoadedBundle {
   hasTable(name: string, columns: string[] = []): boolean {
     const e = this.tableEntry(name)
     if (!e) return false
-    const have = new Set((e.columns ?? []).map((c) => c.name))
-    return columns.every((c) => have.has(c))
+    return columns.every((c) => this.columnsOf(name).includes(c))
+  }
+
+  /**
+   * Column names of a table: from the manifest, or, for tables the manifest lists without columns (resim/), from the
+   * contract (the Parquet schema was checked against it when the bundle opened).
+   */
+  columnsOf(name: string): string[] {
+    const e = this.tableEntry(name)
+    if (!e) return []
+    if (e.columns) return e.columns.map((c) => c.name)
+    return tableSpec(this.contract, name)?.columns.map((c) => c.name) ?? []
   }
 
   /** Tables in the bundle that the vendored contract does not know (a newer minor). */

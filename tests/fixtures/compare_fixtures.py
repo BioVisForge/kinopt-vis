@@ -131,6 +131,11 @@ def compare_bundle(name: str, a: dict[str, bytes], b: dict[str, bytes]) -> list[
 
 
 def main() -> int:
+    if sys.argv[1] == "--json":
+        a, b = json.loads(Path(sys.argv[2]).read_text()), json.loads(Path(sys.argv[3]).read_text())
+        ok = json_close(a, b)
+        print(f"{sys.argv[2]} vs {sys.argv[3]}: {'no difference' if ok else 'DIFF'} (rtol {RTOL}, atol {RESIDUAL_ATOL})")
+        return 0 if ok else 1
     committed, regenerated = Path(sys.argv[1]), Path(sys.argv[2])
     za = sorted(p.relative_to(committed) for p in committed.rglob("*.kinopt.zip"))
     zb = sorted(p.relative_to(regenerated) for p in regenerated.rglob("*.kinopt.zip"))

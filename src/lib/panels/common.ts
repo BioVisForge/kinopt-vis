@@ -73,3 +73,11 @@ export const BRUSH_SETTLE_MS = 120
 
 /** Tick labels of a log axis: 1e-10, 1e-5, 1 … */
 export const expTick = (d: number) => (d === 0 ? '0' : Math.abs(Math.log10(Math.abs(d)) % 1) < 1e-9 ? d.toExponential(0).replace('e+', 'e') : '')
+
+/** The kinase the context bar names, or the first of the list. */
+export function currentKinase(kinases: string[], ctx: string | null): string {
+  return ctx && kinases.includes(ctx) ? ctx : (kinases[0] ?? '')
+}
+
+/** Highlight colours shared by the panels: the selected entity and the rest. */
+export const SEL = { selected: '#D55E00', other: '#0072B2', muted: '#bbbbbb' } as const
