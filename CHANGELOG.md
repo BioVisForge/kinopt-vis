@@ -3,7 +3,7 @@
 All notable changes to kinopt-vis. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-01
 
 ### Added
 
@@ -61,4 +61,5 @@ First release: an offline, single-file viewer for KinOpt run bundles (bundle sch
 
 Code adapted from phoskintime-vis 0.2.0 is listed file by file in NOTICE.
 
+[0.2.0]: https://github.com/BioVisForge/kinopt-vis/releases/tag/v0.2.0
 [0.1.0]: https://github.com/BioVisForge/kinopt-vis/releases/tag/v0.1.0
