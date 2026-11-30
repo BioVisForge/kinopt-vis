@@ -17,6 +17,6 @@ with the released package and finds no difference.
 
 Regenerate: `pip install -r tests/requirements-fixtures.txt && python tests/fixtures/make_fixtures.py`.
 The CI job "Fixtures match pinned KinOpt" regenerates them and runs `compare_fixtures.py`, which fails on any
-difference in content: discrete values exactly, floats to 1e-6 relative + 1e-10 absolute (KinOpt's optimiser differs
-at about 3e-9 relative between CPUs), with the fields that record when and where a bundle was written excluded; the
+difference in content: discrete values exactly, floats to 1e-6 relative plus an absolute 1e-8 × the table's largest
+value (KinOpt's optimiser differs at about 1e-9 between CPUs, and derived differences such as ΔAUC can cancel), with the fields that record when and where a bundle was written excluded; the
 script prints the list.
