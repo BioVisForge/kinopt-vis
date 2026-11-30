@@ -81,3 +81,19 @@ export function currentKinase(kinases: string[], ctx: string | null): string {
 
 /** Highlight colours shared by the panels: the selected entity and the rest. */
 export const SEL = { selected: '#D55E00', other: '#0072B2', muted: '#bbbbbb' } as const
+
+/**
+ * Tick formatter with as many significant digits as the axis range needs (so values that differ only in late digits
+ * get distinct labels); exponent notation for very small or large magnitudes.
+ */
+export function fineTick(values: number[]): (d: number) => string {
+  const v = values.filter(Number.isFinite)
+  const range = v.length ? Math.max(...v) - Math.min(...v) : 0
+  const mag = v.length ? Math.max(...v.map(Math.abs)) : 1
+  const digits = range > 0 && mag > 0 ? Math.min(15, Math.max(3, 2 + Math.ceil(Math.log10(mag / range)))) : 3
+  return (d: number) => {
+    if (d === 0) return '0'
+    const a = Math.abs(d)
+    return a < 1e-3 || a >= 1e5 ? d.toExponential(Math.min(digits, 4) - 1) : String(Number(d.toPrecision(digits)))
+  }
+}

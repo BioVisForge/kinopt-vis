@@ -181,3 +181,22 @@ describe.each(['synthetic', 'synthetic-clip'])('knockout_matrix port reproduces 
     }
   })
 })
+
+import { startParams } from '../../src/lib/derive/starts'
+describe.each(['synthetic', 'synthetic-clip'])('per-start recomputation (%s)', (fx) => {
+  it("the selected start's parameters are the bundle's α and β, so its dominance is target_dominance", async () => {
+    const { b, r } = await open(fx)
+    const p = (await startParams(b)).filter((x) => x.start === b.meta.selectedStart)
+    const input = applyEdits(r.input, [{ op: 'start', alpha: p.filter((x) => x.parameter === 'alpha').map((x) => ({ protein: x.protein!, psite: x.psite ?? '', kinase: x.kinase, value: x.value })), beta: p.filter((x) => x.parameter === 'beta').map((x) => ({ kinase: x.kinase, component: x.component ?? '', value: x.value })) }])
+    input.edges.forEach((e, i) => close(`start alpha ${e.kinase}`, e.alpha, r.input.edges[i].alpha))
+    input.betas.forEach((e, i) => close(`start beta ${e.kinase}`, e.beta, r.input.betas[i].beta))
+    const td = await b.table('target_dominance')
+    const st = targetStats(new Model(input), 'none')
+    for (let i = 0; i < td.rows; i++) {
+      if (str(td, 'window')[i] !== 'overall') continue
+      const s = st.find((x) => x.protein === str(td, 'protein')[i] && x.psite === ps(str(td, 'psite')[i]))!
+      expect(s.dominant.overall.kinase).toBe(str(td, 'dominant_kinase')[i])
+      close('start dominance', s.dominant.overall.share, num(td, 'share')[i])
+    }
+  })
+})
