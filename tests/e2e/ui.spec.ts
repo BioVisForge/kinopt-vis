@@ -80,3 +80,21 @@ for (const theme of ['light', 'dark'] as const) {
     }
   })
 }
+// The CI flake, made deterministic: run a command (closes the palette, queues its close event), then press Ctrl+K
+// before that event is dispatched.
+test('Ctrl+K right after running a command reopens the palette', async ({ page }) => {
+  await page.goto(APP)
+  await openZip(page, 'synthetic')
+  await waitVerified(page)
+  await page.keyboard.press('Control+k')
+  await page.fill('[data-testid=palette-input]', 'constraint checks')
+  await expect(page.locator('[data-testid=palette] [role=option][aria-selected=true]')).toContainText('Constraint checks')
+  await page.evaluate(async () => {
+    const input = document.querySelector('[data-testid=palette-input]')!
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await new Promise((r) => queueMicrotask(() => r(null)))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))
+  })
+  await page.waitForTimeout(300)
+  await expect(page.locator('[data-testid=palette]')).toBeVisible()
+})

@@ -29,6 +29,11 @@ import numpy as np
 import pyarrow.parquet as pq
 
 RTOL, ATOL = 1e-6, 1e-10
+# Derived columns that subtract near-equal numbers (ΔAUC of a weak edge, the distance of |AUC| to the diagonal) turn the
+# optimiser's ~1e-9 differences into larger relative ones. A derived column inherits its error from the table's other
+# columns, so every float cell also gets an absolute tolerance of COL_ATOL × the largest |value| in its table. Seen on
+# GitHub's runners for the softplus run (ΔAUC 1.4e-9 apart on a scale of 1.2).
+COL_ATOL = 1e-8
 VOLATILE_MANIFEST = {"created_utc", "run_created_utc", "bundle_id"}
 VOLATILE_PRODUCER = {"git_commit", "git_branch", "git_dirty"}
 VOLATILE_FILE = {"sha256", "bytes"}
@@ -93,11 +98,14 @@ def compare_bundle(name: str, a: dict[str, bytes], b: dict[str, bytes]) -> list[
                 out.append(f"{name}/{path}: {ta.num_rows} vs {tb.num_rows} rows")
                 continue
             table = Path(path).stem
+            floats = [v for c in ta.column_names for v in ta[c].to_pylist() + tb[c].to_pylist() if isinstance(v, float) and not math.isnan(v)]
+            scale = max((abs(v) for v in floats), default=0.0)
             for col in ta.column_names:
                 if (table, col) in VOLATILE_COLUMNS:
                     continue
-                atol = RESIDUAL_ATOL if (table, col) in RESIDUAL_COLUMNS else ATOL
-                for i, (x, y) in enumerate(zip(ta[col].to_pylist(), tb[col].to_pylist())):
+                xa, xb = ta[col].to_pylist(), tb[col].to_pylist()
+                atol = RESIDUAL_ATOL if (table, col) in RESIDUAL_COLUMNS else max(ATOL, COL_ATOL * scale)
+                for i, (x, y) in enumerate(zip(xa, xb)):
                     if not close(x, y, atol):
                         out.append(f"{name}/{path}: {col}[{i}] {x!r} vs {y!r}")
                         break
@@ -141,7 +149,7 @@ def main() -> int:
     zb = sorted(p.relative_to(regenerated) for p in regenerated.rglob("*.kinopt.zip"))
     print(f"excluded from the comparison: manifest {sorted(VOLATILE_MANIFEST)}, producer {sorted(VOLATILE_PRODUCER)}, "
           f"file {sorted(VOLATILE_FILE)}, columns {sorted(VOLATILE_COLUMNS)}, files by name only {BY_NAME_ONLY}; "
-          f"floats rtol {RTOL} atol {ATOL}; residual columns {sorted(RESIDUAL_COLUMNS)} atol {RESIDUAL_ATOL}")
+          f"floats rtol {RTOL} atol max({ATOL}, {COL_ATOL} × table max|x|); residual columns {sorted(RESIDUAL_COLUMNS)} atol {RESIDUAL_ATOL}")
     problems: list[str] = []
     if za != zb:
         problems.append(f"bundle sets differ: {sorted(set(map(str, za)) ^ set(map(str, zb)))}")

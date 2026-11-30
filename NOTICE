@@ -14,11 +14,14 @@ Status:
   adapted   changed for KinOpt bundles (see docs/design/MAPPING.md §1)
 
 Files (same path in both repositories):
+  adapted  CHANGELOG.md
   adapted  eslint.config.js
   adapted  index.html
   copied   .nvmrc
   adapted  playwright.config.ts
+  adapted  release-notes/v0.1.0.md
   adapted  scripts/build-validators.mjs
+  adapted  scripts/check-release.mjs
   adapted  scripts/copy-demo.mjs
   renamed  src/app.css
   adapted  src/App.svelte
@@ -167,6 +170,7 @@ Files (same path in both repositories):
   adapted  tsconfig.json
   adapted  vite.config.ts
   adapted  vitest.parity.config.ts
+  adapted  .zenodo.json
 
 Also from phoskintime-vis: the PKV Sans font (src/assets/fonts/, SIL OFL 1.1, see THIRD_PARTY.md), the export
 design (its decisions 0002 and 0003) and the UI stack and design tokens (its decision 0004).

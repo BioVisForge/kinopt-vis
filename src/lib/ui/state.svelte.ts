@@ -70,7 +70,16 @@ class AppState {
   density = $state<'comfortable' | 'compact'>('comfortable')
   sidebarOpen = $state(true)
   inspectorOpen = $state(true)
+  /** Mirrors the palette dialog (read-only for callers): open and close it through openPalette / closePalette. */
   paletteOpen = $state(false)
+  /** Set by CommandPalette: acts on the dialog directly, so a key press can never be lost to a stale flag. */
+  paletteApi: { open(): void; close(): void } | null = null
+  openPalette() {
+    this.paletteApi?.open()
+  }
+  closePalette() {
+    this.paletteApi?.close()
+  }
   /** Panel whose definition the inspector shows. */
   focusPanel = $state<string | null>(null)
   /** Per-bundle, per-panel local controls (shared by screen and offscreen export renders). */

@@ -1,0 +1,43 @@
+{
+  "title": "kinopt-vis: offline viewer, run comparison and what-if for KinOpt run bundles",
+  "description": "kinopt-vis opens KinOpt run bundles in the browser, verifies every file and table against KinOpt's published bundle contract, redraws every figure KinOpt's former app and scripts drew plus new diagnostics (fit quality, identifiability across starts, KKT and constraint checks), compares runs and recomputes the KinOpt model in the browser for what-if knockouts and weight edits, matching KinOpt's own analysis to floating-point rounding. It works offline from a single HTML file and uploads nothing. All example data distributed with the software is KinOpt's synthetic example.",
+  "upload_type": "software",
+  "version": "0.1.0",
+  "access_right": "open",
+  "license": "BSD-3-Clause",
+  "language": "eng",
+  "creators": [
+    {
+      "name": "Mishra, Abhinav",
+      "orcid": "0009-0005-3179-7408"
+    }
+  ],
+  "keywords": [
+    "kinase-substrate networks",
+    "phosphoproteomics",
+    "systems biology",
+    "scientific visualization",
+    "reproducibility",
+    "Svelte"
+  ],
+  "related_identifiers": [
+    {
+      "relation": "isSupplementTo",
+      "identifier": "https://github.com/BioVisForge/kinopt-vis",
+      "resource_type": "software",
+      "scheme": "url"
+    },
+    {
+      "relation": "references",
+      "identifier": "10.5281/zenodo.24686728",
+      "resource_type": "software",
+      "scheme": "doi"
+    },
+    {
+      "relation": "isDocumentedBy",
+      "identifier": "https://biovisforge.github.io/kinopt-vis/",
+      "resource_type": "publication-softwaredocumentation",
+      "scheme": "url"
+    }
+  ]
+}

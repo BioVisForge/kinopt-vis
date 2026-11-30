@@ -5,7 +5,7 @@
   import { SourceError } from '../sources/types'
 
   let { showZone = true }: { showZone?: boolean } = $props()
-  const DEMOS = ['synthetic', 'synthetic-clip']
+  const DEMOS = ['synthetic', 'synthetic-clip', 'synthetic-softplus']
   let dragging = $state(false)
   let busy = $state(false)
   let zipInput: HTMLInputElement | undefined = $state()

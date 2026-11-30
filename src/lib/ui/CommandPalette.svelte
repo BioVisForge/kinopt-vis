@@ -53,18 +53,28 @@
   }
   const results = $derived(cmds.map((c) => ({ c, s: score(c.label, q) })).filter((x) => x.s >= 0).sort((a, b) => b.s - a.s).slice(0, 40).map((x) => x.c))
 
+  // the dialog is opened and closed directly (no flag-driven effect): app.paletteOpen only mirrors it
   $effect(() => {
     if (!dlg) return
-    if (app.paletteOpen && !dlg.open) {
-      q = ''
-      sel = 0
-      dlg.showModal()
-      queueMicrotask(() => input?.focus())
-    } else if (!app.paletteOpen && dlg.open) dlg.close()
+    app.paletteApi = {
+      open: () => {
+        if (!dlg || dlg.open) return
+        q = ''
+        sel = 0
+        dlg.showModal()
+        app.paletteOpen = true
+        queueMicrotask(() => input?.focus())
+      },
+      close: () => {
+        if (dlg?.open) dlg.close()
+        app.paletteOpen = false
+      },
+    }
+    return () => (app.paletteApi = null)
   })
   function exec(c: Cmd | undefined) {
     if (!c) return
-    app.paletteOpen = false
+    app.closePalette()
     c.run()
   }
   function onkey(e: KeyboardEvent) {
@@ -81,7 +91,7 @@
   }
 </script>
 
-<dialog bind:this={dlg} class="palette" aria-label="Command palette" onclose={() => (app.paletteOpen = false)} data-testid="palette">
+<dialog bind:this={dlg} class="palette" aria-label="Command palette" onclose={() => (app.paletteOpen = !!dlg?.open)} data-testid="palette">
   <input bind:this={input} bind:value={q} oninput={() => (sel = 0)} onkeydown={onkey} type="search" placeholder="Jump to a section, panel, site, kinase or action…" aria-label="Command" aria-controls="palette-list" aria-activedescendant={results[sel] ? `cmd-${results[sel].id}` : undefined} role="combobox" aria-expanded="true" data-testid="palette-input" />
   <ul id="palette-list" role="listbox" aria-label="Results">
     {#each results as c, i (c.id)}
