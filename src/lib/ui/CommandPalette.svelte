@@ -82,7 +82,7 @@
 </script>
 
 <dialog bind:this={dlg} class="palette" aria-label="Command palette" onclose={() => (app.paletteOpen = false)} data-testid="palette">
-  <input bind:this={input} bind:value={q} oninput={() => (sel = 0)} onkeydown={onkey} type="search" placeholder="Jump to a panel, protein or action…" aria-label="Command" aria-controls="palette-list" aria-activedescendant={results[sel] ? `cmd-${results[sel].id}` : undefined} role="combobox" aria-expanded="true" data-testid="palette-input" />
+  <input bind:this={input} bind:value={q} oninput={() => (sel = 0)} onkeydown={onkey} type="search" placeholder="Jump to a section, panel, site, kinase or action…" aria-label="Command" aria-controls="palette-list" aria-activedescendant={results[sel] ? `cmd-${results[sel].id}` : undefined} role="combobox" aria-expanded="true" data-testid="palette-input" />
   <ul id="palette-list" role="listbox" aria-label="Results">
     {#each results as c, i (c.id)}
       <li id={`cmd-${c.id}`} role="option" aria-selected={i === sel} class:sel={i === sel} onclick={() => exec(c)} onkeydown={() => {}} onmousemove={() => (sel = i)}>
