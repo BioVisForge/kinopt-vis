@@ -236,8 +236,7 @@ dominant kinase and share per window, the changed rows as CSV, and the full scen
 scenario can be shared.
 
 Not offered: refitting (no optimiser in the browser), the weighted objective (its weights are not in the bundle), or
-changing input series. `metrics` values are shown in what-if only for those the parity test reproduces exactly from
-`observed` and `estimated` (to be checked in Phase 1; any that do not match are left out, not approximated).
+changing input series. `metrics`: SSE and the pooled R² reproduce the workbook's values from `observed` and the recomputed prediction (unit test), so the what-if shows SSE, RMSE and R²; MSE, MAE and MAPE are not shown.
 
 ### 4.2 Must match KinOpt exactly
 
@@ -422,7 +421,7 @@ Every cross-cutting feature of phoskintime-vis @ `493e9bd`, implemented the same
 | 18 | Pan/zoom on scatter plots, "export current view" | `plot/zoom/*` | done (PR #10): `fit-site`, `fit-gof`, `fit-obs-vs-rec` |
 | 19 | Exports: PNG (600 dpi), SVG, vector PDF (jsPDF + svg2pdf.js), CSV data, TikZ/PGFPlots; batch "export all" (zip); width fit check | `export/*`, `tikz/*` | done (PR #10): e2e for PNG/SVG/PDF/CSV provenance, UNVERIFIED mark, and SVG of every panel (fit check honoured) |
 | 20 | Export provenance (bundle id, panel id, version in footers/metadata) | `export/formats.ts`, `compose.ts` | done (PR #4), with the UNVERIFIED mark (decision 3) |
-| 21 | Run comparison A vs B (+ overlays), aligned by order hash, HTML report, CSV | `ui/Compare.svelte`, `derive/compare.ts`, `compare/*` | planned |
+| 21 | Run comparison A vs B (+ overlays), aligned by order hash, HTML report, CSV | `ui/Compare.svelte`, `derive/compare.ts`, `compare/*` | done (PR #14): A vs B with the same alignment rule, config diff, metrics, checks, objectives, weights, fits, knockouts; CSV and HTML report. Further open bundles are overlaid on the site fit (phoskintime-vis's extra overlays) |
 | 22 | Accessibility: native `<dialog>`, WAI-ARIA menus/listbox/combobox, AA contrast tokens, axe in e2e (light + dark, every section) | `ui/*`, `tests/e2e/ui.spec.ts` | done (PR #4): axe on every panel section, light and dark, Chromium and Firefox |
 | 23 | Perf spans for timing tests | `perf/spans.ts` | done (PR #4) |
 | 24 | Single-file offline build (`vite build --mode single`, vite-plugin-singlefile), strict CSP, size budget 2.5 MB | `vite.config.ts`, `index.html` | done (PR #4): 1.38 MB; CSP without network (connect-src self/blob/data) |
@@ -432,7 +431,7 @@ Every cross-cutting feature of phoskintime-vis @ `493e9bd`, implemented the same
 | 28 | Lint (eslint) and type check (`svelte-check --fail-on-warnings`) | `eslint.config.js`, `tsconfig.json` | done (PR #4) |
 | 29 | CI jobs as in phoskintime-vis | `.github/workflows/ci.yml` | done (PR #4) + fixtures job |
 | 30 | Visual snapshot tests | `tests/visual` | not planned for v0.1.0 (phoskintime-vis's are host-specific PNGs; e2e + axe cover rendering) — to revisit |
-| 31 | What-if | engine over HTTP (`ui/WhatIf.svelte`) | different by design: in-browser from `resim/` (§4) |
+| 31 | What-if | engine over HTTP (`ui/WhatIf.svelte`) | done (PR #14), in the browser from `resim/` (§4): edits, kinase / edge knockouts, inhibition, other starts, transform; fit (SSE, RMSE, pooled R², equal to the workbook at baseline), constraint flags, scenario in the URL |
 
 ## 9. Final sections and panels (after the plotting audit)
 

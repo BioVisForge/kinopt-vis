@@ -10,6 +10,8 @@
   import Overview from './lib/ui/Overview.svelte'
   import SectionView from './lib/ui/SectionView.svelte'
   import Help from './lib/ui/Help.svelte'
+  import Compare from './lib/ui/Compare.svelte'
+  import WhatIf from './lib/ui/WhatIf.svelte'
   import ExportDialog from './lib/export/ExportDialog.svelte'
   import { okabeIto } from './lib/ui/palette'
   import { contextOptions, type SiteOption } from './lib/panels/common'
@@ -51,7 +53,7 @@
     return () => clearTimeout(t)
   })
   const section = $derived(app.route.section)
-  const noContext = $derived(section === 'overview' || section === 'compare' || section === 'whatif')
+  const noContext = $derived(section === 'overview' || section === 'compare')
 </script>
 
 <svelte:window {onkeydown} />
@@ -75,8 +77,10 @@
       {#if !noContext}<ContextBar sites={ctxOpts.sites} kinases={ctxOpts.kinases} />{/if}
       {#if section === 'overview'}
         <Overview bundle={app.active} />
-      {:else if section === 'compare' || section === 'whatif'}
-        <p class="todo" data-testid="section-pending">{section === 'compare' ? 'Run comparison' : 'What-if'} is not built yet: it arrives in a later pull request of Phase 1 (docs/design/MAPPING.md §6).</p>
+      {:else if section === 'compare'}
+        <Compare />
+      {:else if section === 'whatif'}
+        {#key app.active.meta.bundleId}<WhatIf />{/key}
       {:else}
         {#key app.active.meta.bundleId}<SectionView bundle={app.active} />{/key}
       {/if}
@@ -93,6 +97,5 @@
   .shell { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto 1fr; grid-template-areas: 'top top top' 'side main insp'; height: 100vh; }
   main { grid-area: main; overflow-y: auto; padding: var(--kov-space-4) var(--kov-space-5) 60px; min-width: 0; }
   .unverified { position: sticky; top: calc(-1 * var(--kov-space-4)); z-index: 20; background: var(--kov-bad-bg); color: var(--kov-bad-ink); border: 2px solid var(--kov-bad-ink); border-radius: 8px; padding: 8px 12px; margin-bottom: var(--kov-space-3); font-size: var(--kov-text-sm); }
-  .todo { color: var(--kov-ink-2); }
   .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--kov-ink); color: var(--kov-surface); padding: 8px 16px; border-radius: 8px; font-size: var(--kov-text-sm); box-shadow: var(--kov-shadow-pop); z-index: 60; max-width: 80vw; }
 </style>

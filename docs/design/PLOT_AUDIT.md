@@ -161,6 +161,6 @@ Limits found (no contract change needed for the viewer; filed on KinOpt):
 | B11 | `diag-kkt`, `diag-kkt-mult`, `diag-reconstruction` | done (PR #10) |
 | B13 | `diag-negative` | done (PR #10) |
 | C22, N2, S10 | Overview | done (PR #4) |
-| B16 | Compare | open |
-| B17 | What-if | open |
+| B16 | Compare | done (PR #14) |
+| B17 | What-if | done (PR #14) |
 | C8, C9, C10, N3, docs images | — | dropped (reasons above) |

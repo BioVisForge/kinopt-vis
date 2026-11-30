@@ -5,7 +5,8 @@ Every bundle here is written by KinOpt (`kinopt.api.run`) on KinOpt's shipped *s
 (`kinopt.examples.write_example`: seeded random numbers, no real data). Two runs:
 
 - ``synthetic``      the example as shipped (4 starts, ``prediction_transform = "none"``);
-- ``synthetic-clip`` the same inputs with ``prediction_transform = "clip"`` (run comparison).
+- ``synthetic-clip`` the same inputs with ``prediction_transform = "clip"`` (run comparison);
+- ``synthetic-softplus`` the same inputs with ``prediction_transform = "softplus"`` (a third run for overlays).
 
 Then the loader-test variants are derived from ``synthetic`` (see VARIANTS below) with pyarrow.
 
@@ -31,7 +32,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 WORK = Path("/tmp/kinopt-example")
-RUNS = {"synthetic": {}, "synthetic-clip": {"prediction_transform": "clip"}}
+RUNS = {"synthetic": {}, "synthetic-clip": {"prediction_transform": "clip"}, "synthetic-softplus": {"prediction_transform": "softplus"}}
 
 
 def run_example(name: str, overrides: dict) -> Path:
@@ -225,17 +226,22 @@ VARIANTS = {
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="tests/fixtures")
-    out = Path(ap.parse_args().out)
+    ap.add_argument("--only", nargs="*", help="regenerate only these runs (no variants unless 'synthetic' is among them)")
+    args = ap.parse_args()
+    out = Path(args.out)
+    runs = {k: v for k, v in RUNS.items() if not args.only or k in args.only}
     (out / "variants").mkdir(parents=True, exist_ok=True)
     if WORK.is_symlink():
         raise SystemExit(f"{WORK} is a symlink: KinOpt would record the resolved (user) path")
-    for name, overrides in RUNS.items():
+    for name, overrides in runs.items():
         bundle = run_example(name, overrides)
         root, files = read_zip(bundle)
         # rewrite with fixed entry dates so the committed zip changes only when its content does
         write_zip(out / f"{name}.kinopt.zip", root, files)
         print("wrote", out / f"{name}.kinopt.zip")
     shutil.rmtree(WORK, ignore_errors=True)
+    if "synthetic" not in runs:
+        return
     root, base = read_zip(out / "synthetic.kinopt.zip")
     for vname, fn in VARIANTS.items():
         files = dict(base)

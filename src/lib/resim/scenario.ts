@@ -12,7 +12,7 @@ export type Edit =
   /** Scale the kinase's activity by `factor` (all its β), no renormalisation. */
   | { op: 'inhibit'; kinase: string; factor: number }
   /** α and β of one multistart start (multistart_parameters). */
-  | { op: 'start'; alpha: { protein: string; psite: string; kinase: string; value: number }[]; beta: { kinase: string; component: string; value: number }[] }
+  | { op: 'start'; start?: number; alpha: { protein: string; psite: string; kinase: string; value: number }[]; beta: { kinase: string; component: string; value: number }[] }
 
 export interface Scenario {
   id: string
