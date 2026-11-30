@@ -53,7 +53,7 @@ How plots are produced in R (`kinopt/api.py`): `plots=True` → C1–C6; constra
 | A5 / S5 | `fig_fragile_targets_bar` | **keep** (top 25, x [0, 1.05], "dominant (n = k)" labels as S5) | `ctl-fragile-top` |
 | A6 / S6 | `fig_obs_vs_reconstructed` (labels inside the band) / S6 (labels outside) | **adapt**: both label rules as a toggle (inside = the bundle's `labelled`; outside = largest `perp_dist` with `in_band` false) | `fit-obs-vs-rec` |
 | A7 / S7 | `fig_knockout_distribution` | **keep** (45 bins, density, rule at 0, "activating → / ← suppressing" note) | `ko-dist` |
-| A8, A9 / S8 | `fig_knockout_top_edges` | **keep** (20 largest / 20 smallest, "protein psite ← kinase") | `ko-top` |
+| A8, A9 / S8 | `fig_knockout_top_edges` | **adapt**: 20 largest positive / 20 most negative, each side only its sign (the app's "20 smallest" mixed signs when there are fewer than 40 edges), "site ← kinase" | `ko-top` |
 | A10 | `fig_ko_heatmap` + `build_ko_heatmap_matrix` | **adapt**: NaN cells empty (the app drew 0); metric toggle ΔAUC / Δpeak — the bundle has only ΔAUC, Δpeak is recomputed from `knockouts` with KinOpt's `knockout_matrix` rules (parity-tested on ΔAUC against the bundle) | `ko-matrix` |
 | A11 | `fig_timeseries_kinase` | **keep** (all kinases, selected highlighted) | `act-lines` |
 | A12 | `fig_timeseries_target_decomp` | **keep**: observed, predicted sum (Σ `contributions`, plus the run's transform when it is not "none"), top-k contributions by `edge_load.rank_in_target` (k = 8, adjustable). (`reconstruction` is a pass/fail check, not this series.) | `ctl-decomposition` |
@@ -143,16 +143,16 @@ Limits found (no contract change needed for the viewer; filed on KinOpt):
 | B5 | `w-beta` | done (PR #11) |
 | B6 | `w-vertex` | done (PR #11) |
 | — | `w-alpha-matrix`, `w-bound-pressure` | done (PR #11) |
-| A12 | `ctl-decomposition` | open |
-| A1 / S1, A2 / S2, A3 / S3 | `ctl-load`, `ctl-breadth-load`, `ctl-pressure-load` | open |
-| A4 / S4, A5 / S5 | `ctl-fragility-dist`, `ctl-fragile-top` | open |
-| — | `ctl-dominance`, `ctl-edge-load` | open |
-| A7 / S7, A8 / A9 / S8 | `ko-dist`, `ko-top` | open |
-| A10 | `ko-matrix` | open |
-| — | `ko-site` | open |
-| C19, A13–A15 | `net-alpha` | open |
-| A16 / S9 | `net-control-dag` | open |
-| — | `net-degree` | open |
+| A12 | `ctl-decomposition` | done (PR #12) |
+| A1 / S1, A2 / S2, A3 / S3 | `ctl-load`, `ctl-breadth-load`, `ctl-pressure-load` | done (PR #12) |
+| A4 / S4, A5 / S5 | `ctl-fragility-dist`, `ctl-fragile-top` | done (PR #12) |
+| — | `ctl-dominance`, `ctl-edge-load` | done (PR #12) |
+| A7 / S7, A8 / A9 / S8 | `ko-dist`, `ko-top` | done (PR #12) |
+| A10 | `ko-matrix` | done (PR #12) |
+| — | `ko-site` | done (PR #12) |
+| C19, A13–A15 | `net-alpha` | done (PR #12) |
+| A16 / S9 | `net-control-dag` | done (PR #12) |
+| — | `net-degree` | done (PR #12) |
 | C6, B7, B12 | `ms-rank`, `ms-convergence` | open |
 | N4, B8 | `ms-spread` | open |
 | B9 | `ms-dominance` | open |
