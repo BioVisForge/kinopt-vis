@@ -10,6 +10,7 @@
   import { siteLabel } from '../common'
   import { usePanelState } from '../../ui/panelState'
   import Loading from '../Loading.svelte'
+  import { okabeIto } from '../../ui/palette'
 
   let { bundle, report }: PanelProps = $props()
   const ps = usePanelState(untrack(() => bundle))
@@ -38,19 +39,45 @@
   })
   const starts = $derived([...new Set((result?.cells ?? []).map((c) => c.start))])
   const sites = $derived([...(result?.agree ?? [])].sort((a, b) => a.agreement - b.agreement).map((a) => a.site))
+  /**
+   * Colour = dominant kinase (issue #16): each kinase is named once, in the legend, instead of in
+   * every cell. The most frequent kinases get the Okabe–Ito colours; any further ones share "other"
+   * (their names stay in the CSV and the tooltip-free data table). The share is printed only when
+   * a cell is wide enough for it.
+   */
+  const MAX_KINASES = 7
+  const kinases = $derived.by(() => {
+    const n = new Map<string, number>()
+    for (const c of result?.cells ?? []) if (c.kinase) n.set(c.kinase, (n.get(c.kinase) ?? 0) + 1)
+    return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k]) => k)
+  })
+  const shown = $derived(kinases.length > MAX_KINASES ? kinases.slice(0, MAX_KINASES - 1) : kinases)
+  const OTHER = 'other kinase'
+  const NONE = 'no dominant kinase'
+  const scheme = $derived(Object.fromEntries([...shown.map((k, i) => [k, okabeIto[i]]), ...(kinases.length > shown.length ? [[OTHER, '#999999']] : []), ...((result?.cells ?? []).some((c) => !c.kinase) ? [[NONE, '#ffffff']] : [])]))
+  const cellsShown = $derived((result?.cells ?? []).map((c) => ({ ...c, group: !c.kinase ? NONE : shown.includes(c.kinase) ? c.kinase : OTHER })))
+  /** share labels need about 28 px per start column (a panel is at least ~600 px wide) */
+  const showShare = $derived(starts.length > 0 && starts.length <= 16)
+  const ink = (hex: string) => {
+    const v = parseInt(hex.slice(1), 16)
+    const L = 0.2126 * ((v >> 16) & 255) + 0.7152 * ((v >> 8) & 255) + 0.0722 * (v & 255)
+    return L > 140 ? 'black' : 'white'
+  }
   $effect(() => {
     report.rows = (result?.cells ?? []).map((c) => ({ site: c.site, start: c.start, dominant_kinase: c.kinase, share: Number.isFinite(c.share) ? c.share : null }))
     const disagree = (result?.agree ?? []).filter((a) => a.agreement < 1)
     report.notes = [
-      `Overall dominant kinase of every site in every ${onlyAccepted ? 'accepted ' : ''}start, recomputed from each start’s α and β with KinOpt’s formula (the selected start reproduces target_dominance; parity-tested). Sites where the starts disagree come first: their dominant kinase is not determined by the data. ${disagree.length} of ${result?.agree.length ?? 0} sites disagree.`,
+      `Overall dominant kinase of every site in every ${onlyAccepted ? 'accepted ' : ''}start, recomputed from each start’s α and β with KinOpt’s formula (the selected start reproduces target_dominance; parity-tested). Colour = the dominant kinase; a row of one colour means the starts agree. ${showShare ? 'The number in a cell is the kinase’s share. ' : ''}Sites where the starts disagree come first: their dominant kinase is not determined by the data. ${disagree.length} of ${result?.agree.length ?? 0} sites disagree.${kinases.length > shown.length ? ` ${kinases.length - shown.length} less frequent kinases are grouped as “other” (named in the CSV).` : ''}`,
     ]
   })
 </script>
 
 {#if !result}<Loading />{:else}
   <label><input type="checkbox" bind:checked={onlyAccepted} /> accepted starts only (and the selected one)</label>
-  <Plot height={Math.min(900, 24 * sites.length + 100)} x={{ type: 'band', label: '', domain: starts }} y={{ type: 'band', label: '', domain: sites }} color={{ scheme: 'viridis', domain: [0, 1], legend: true, label: 'dominant share' }}>
-    <Cell data={result.cells} x="start" y="site" fill="share" inset={0.5} />
-    <Text data={result.cells} x="start" y="site" text="kinase" fill={(d: any) => (d.share > 0.6 ? 'black' : 'white')} fontSize={10} />
+  <Plot height={Math.min(900, 24 * sites.length + 110)} x={{ type: 'band', label: '', domain: starts }} y={{ type: 'band', label: '', domain: sites }} color={{ scheme, domain: Object.keys(scheme), legend: true, label: 'dominant kinase' }}>
+    <Cell data={cellsShown} x="start" y="site" fill="group" stroke="#ffffff" inset={0.5} />
+    {#if showShare}
+      <Text data={cellsShown.filter((c) => Number.isFinite(c.share))} x="start" y="site" text={(d: any) => d.share.toFixed(2)} fill={(d: any) => ink(scheme[d.group] ?? '#ffffff')} fontSize={9} />
+    {/if}
   </Plot>
 {/if}
