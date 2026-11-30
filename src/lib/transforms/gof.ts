@@ -64,10 +64,11 @@ export function networkGof(obs: ArrayLike<number>, pred: ArrayLike<number>): Gof
 }
 
 /**
- * protwise plot_gof band offsets (plotting.py:319-321): std (ddof 0) of all observed values pooled
- * over genes, psites and time points (std of observations, not residuals).
+ * Band offsets ±1.96 / ±2.576 × std (ddof 0) of all observed values pooled over sites and time points (the std of the
+ * observations, not of the residuals). KinOpt's `goodnessoffit` (fitanalysis/helpers/postfit.py:27) uses this rule, as
+ * phoskintime's protwise plot_gof did.
  */
-export function protwiseGofOffsets(observed: ArrayLike<number>): { std: number; d95: number; d99: number } {
+export function stdBandOffsets(observed: ArrayLike<number>): { std: number; d95: number; d99: number } {
   const s = std(finite(observed), 0)
   return { std: s, d95: PROTWISE_Z95 * s, d99: PROTWISE_Z99 * s }
 }

@@ -23,7 +23,8 @@ for (const form of ['zip', 'folder'] as const) {
       await expect(page.locator(`[data-testid=nav-${s}]`)).toHaveAttribute('aria-current', 'page')
       if ((PANEL_SECTIONS as readonly string[]).includes(s)) {
         for (const p of await renderSectionPanels(page)) {
-          if (p.available) expect(p.marks, `${p.id} has marks`).toBeGreaterThan(3)
+          // diag-other is a data view (no plot)
+          if (p.available) { if (p.id !== 'diag-other') expect(p.marks, `${p.id} has marks`).toBeGreaterThan(3) }
           else expect(p.text, `${p.id} gives a reason`).toMatch(/Not available\.\s+\S/)
         }
       }

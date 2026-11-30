@@ -19,6 +19,14 @@ export class BundleRefused extends Error {
   }
 }
 
+/**
+ * KinOpt writes a missing table as the item "table <name>" (bundle/build.py); other items are named plainly ("logs",
+ * "resim"). A bare table name is accepted too.
+ */
+export function missingItemIs(item: string, name: string): boolean {
+  return item === `table ${name}` || item === name
+}
+
 export interface Inspection {
   meta: BundleMeta
   contract: string
@@ -57,7 +65,7 @@ export async function inspectBundle(source: DataSource, onProgress?: (done: numb
   if (unlisted.length) warnings.push(`File(s) not listed in the manifest (ignored): ${unlisted.join(', ')}`)
   for (const spec of contractTables(contract)) {
     if (spec.kind !== 'tables' || listedTables.has(spec.name)) continue
-    const why = [...meta.missing, ...meta.skipped].find((x) => x.item === spec.name)
+    const why = [...meta.missing, ...meta.skipped].find((x) => missingItemIs(x.item, spec.name))
     if (!why) warnings.push(`Table “${spec.name}” is absent and manifest.missing gives no reason (the contract requires one).`)
   }
 
@@ -162,7 +170,7 @@ export class LoadedBundle {
 
   /** Reason from the manifest's missing/skipped lists, if any. */
   missingReason(item: string): string | null {
-    const m = [...this.meta.missing, ...this.meta.skipped].find((x) => x.item === item || x.item.startsWith(item + ':'))
+    const m = [...this.meta.missing, ...this.meta.skipped].find((x) => missingItemIs(x.item, item))
     return m ? m.reason : null
   }
 

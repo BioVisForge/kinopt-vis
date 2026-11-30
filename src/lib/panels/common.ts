@@ -70,3 +70,6 @@ export function symlogTicks(tmax: number): number[] {
 export const CANVAS_MIN = 1000
 /** A brush selection is applied when the pointer pauses this long. */
 export const BRUSH_SETTLE_MS = 120
+
+/** Tick labels of a log axis: 1e-10, 1e-5, 1 … */
+export const expTick = (d: number) => (d === 0 ? '0' : Math.abs(Math.log10(Math.abs(d)) % 1) < 1e-9 ? d.toExponential(0).replace('e+', 'e') : '')

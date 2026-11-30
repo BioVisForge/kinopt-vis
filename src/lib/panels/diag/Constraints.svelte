@@ -21,7 +21,7 @@
     report.rows = rows.map((r) => ({ check: r.group, label: r.label, residual: r.residual, tolerance: r.tolerance, passed: r.passed }))
     const failed = rows.filter((r) => !r.passed).length
     report.notes = [
-      `${rows.length - failed} of ${rows.length} checks pass. Dashed line: the check's tolerance. Residuals of exactly 0 are drawn at tolerance × 1e-3 (circles) because a log axis has no 0.`,
+      `${rows.length - failed} of ${rows.length} checks pass. ×: the check's tolerance. Residuals of exactly 0 are drawn at tolerance × 1e-3 (circles) because a log axis has no 0.`,
     ]
   })
 </script>

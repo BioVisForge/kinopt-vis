@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { quantile, std, linregress, median } from '../../src/lib/transforms/stats'
-import { robustSigma, networkGof, protwiseGofOffsets, Z95 } from '../../src/lib/transforms/gof'
+import { robustSigma, networkGof, stdBandOffsets, Z95 } from '../../src/lib/transforms/gof'
 import { smoothDensity1d, ridgeNormalised, linspace } from '../../src/lib/transforms/kde'
 import { boxStats } from '../../src/lib/transforms/box'
 import { envelopes, finiteDifferenceArrows, stepEval } from '../../src/lib/transforms/envelope'
@@ -40,7 +40,7 @@ describe('GOF', () => {
     expect(g.d95).toBeCloseTo(Z95 * g.sigma, 15)
   })
   it('protwise offsets use std of observations', () => {
-    expect(protwiseGofOffsets([1, 2, 3, NaN]).std).toBeCloseTo(std([1, 2, 3], 0), 15)
+    expect(stdBandOffsets([1, 2, 3, NaN]).std).toBeCloseTo(std([1, 2, 3], 0), 15)
   })
 })
 

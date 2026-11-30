@@ -124,18 +124,18 @@ Limits found (no contract change needed for the viewer; filed on KinOpt):
 
 | Plot | Panel | Status |
 |---|---|---|
-| C1, B1 | `fit-site` | open |
-| C2–C5, N6, N7, B2 | `fit-resid-diag` | open |
-| C16, C17 | `fit-resid-time` | open |
-| C18 | `fit-resid-site` | open |
-| C15 | `fit-heatmap` | open |
-| C7, N5 | `fit-gof` | open |
-| B3 | `fit-site-metrics` | open |
-| A6 / S6 | `fit-obs-vs-rec` | open |
-| (curve_similarity) | `fit-frechet` | open |
-| C21 | `in-range` | open |
-| B14 | `in-degree` | open |
-| N1, B15 | `in-availability` | open |
+| C1, B1 | `fit-site` | done (PR #10) |
+| C2–C5, N6, N7, B2 | `fit-resid-diag` | done (PR #10) |
+| C16, C17 | `fit-resid-time` | done (PR #10) |
+| C18 | `fit-resid-site` | done (PR #10) |
+| C15 | `fit-heatmap` | done (PR #10) |
+| C7, N5 | `fit-gof` | done (PR #10) |
+| B3 | `fit-site-metrics` | done (PR #10) |
+| A6 / S6 | `fit-obs-vs-rec` | done (PR #10) |
+| (curve_similarity) | `fit-frechet` | done (PR #10) |
+| C21 | `in-range` | done (PR #10) |
+| B14 | `in-degree` | done (PR #10) |
+| N1, B15 | `in-availability` | done (PR #10) |
 | A11 | `act-lines` | open |
 | — | `act-heatmap`, `act-summary`, `act-site-detail`, `act-series` | open |
 | C11–C13 | `w-dist` | open |
@@ -158,8 +158,8 @@ Limits found (no contract change needed for the viewer; filed on KinOpt):
 | B9 | `ms-dominance` | open |
 | B10 | `ms-kkt` | open |
 | C20, N8, B11 | `diag-constraints` | done (PR #4) |
-| B11 | `diag-kkt`, `diag-kkt-mult`, `diag-reconstruction` | open |
-| B13 | `diag-negative` | open |
+| B11 | `diag-kkt`, `diag-kkt-mult`, `diag-reconstruction` | done (PR #10) |
+| B13 | `diag-negative` | done (PR #10) |
 | C22, N2, S10 | Overview | done (PR #4) |
 | B16 | Compare | open |
 | B17 | What-if | open |
