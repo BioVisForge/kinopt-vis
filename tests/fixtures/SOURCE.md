@@ -9,8 +9,10 @@ Every bundle here is written by **KinOpt** itself on its shipped **synthetic** e
 | `synthetic-clip.kinopt.zip` | the same inputs with `prediction_transform = "clip"` (run comparison) |
 | `variants/*.kinopt.zip` | loader-test variants derived from `synthetic` with pyarrow (see `VARIANTS` in the script) |
 
-Producer: KinOpt 0.11.0 from `release/0.11.0-defaults` @ `fee1b11654a23f4bf99cd2090902e7b3387facc7`
-(**provisional** until the `v0.11.0` tag; then `kinopt==0.11.0` from PyPI), pinned in `tests/requirements-fixtures.txt`.
+Producer: KinOpt 0.11.0 (`kinopt==0.11.0` from PyPI, tag `v0.11.0` = `899b737`), pinned in
+`tests/requirements-fixtures.txt`. The committed bundles were written from `fee1b11` on the release branch; between
+it and the tag only a clean-exit fix, release notes and the changelog changed, and the fixtures job regenerates them
+with the released package and finds no difference.
 
 Regenerate: `pip install -r tests/requirements-fixtures.txt && python tests/fixtures/make_fixtures.py`.
 The CI job "Fixtures match pinned KinOpt" regenerates them and runs `compare_fixtures.py`, which fails on any

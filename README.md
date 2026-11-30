@@ -25,8 +25,8 @@ KinOpt run  ──▶  run bundle (<run>.kinopt/ or <run>.kinopt.zip)  ──▶
 Phase 1 in progress (design: [docs/design/MAPPING.md](docs/design/MAPPING.md), plotting audit:
 [docs/design/PLOT_AUDIT.md](docs/design/PLOT_AUDIT.md)). Done: app shell, bundle loading (folder, zip, drag and drop),
 verification before opening (sha256, sizes, contract columns, dtypes and nullability; a failing bundle is refused,
-with an explicit "Open unverified"), Overview, first diagnostics panel. The contract is vendored from KinOpt 0.11.0's
-release branch and is **provisional** until KinOpt's `v0.11.0` tag.
+with an explicit "Open unverified"), Overview, first diagnostics panel. The contract is vendored from KinOpt's
+`v0.11.0` release tag.
 
 ## Develop
 

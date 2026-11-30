@@ -10,7 +10,7 @@ export const adapterV1: VersionAdapter = {
   major: 1,
   maxKnownMinor: 0,
   contract: '1.0',
-  provisional: true,
+  provisional: false,
   toMeta(m): BundleMeta {
     const files: FileEntry[] = (m.files ?? []).map((f: any) => ({
       path: f.path,

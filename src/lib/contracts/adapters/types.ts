@@ -12,7 +12,7 @@ export interface VersionAdapter {
   maxKnownMinor: number
   /** Directory under contracts/kinopt/ whose schema and tables.json validate this major. */
   contract: string
-  /** True while the vendored contract is not from a KinOpt release tag (see contracts/kinopt/<v>/SOURCE.md). */
+  /** True while the vendored contract is not from a KinOpt release tag (see contracts/kinopt/<v>/SOURCE.md); shown as a notice. */
   provisional: boolean
   toMeta(manifest: Record<string, any>): BundleMeta
 }

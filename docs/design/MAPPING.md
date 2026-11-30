@@ -383,7 +383,8 @@ Each PR: tests for what it adds, CI green, merged with a merge commit.
    non-nullable column, is treated like a checksum mismatch (refused, with "Open unverified"). Types come from the
    Parquet schema and nulls from the column chunks' null counts, so no table is decoded to check it.
 4. **Required checks**: the job names are listed in §5.5; the owner adds them to the ruleset.
-5. **Contract**: `contracts/kinopt/1.0` from the `v0.11.0` tag; until the tag exists, from `release/0.11.0-defaults`
+5. **Contract** (done 2026-11-30: vendored from `v0.11.0` = `899b737`, not provisional; fixtures job on
+   `kinopt==0.11.0`): `contracts/kinopt/1.0` from the `v0.11.0` tag; until the tag exists, from `release/0.11.0-defaults`
    @ `fee1b11`, marked provisional; when the tag appears: re-vendor from it (`scripts/sync-contract.mjs`), remove the
    provisional mark (`adapters/v1.ts`, `SOURCE.md`), and pin the fixtures job to `kinopt==0.11.0` from PyPI
    (`tests/requirements-fixtures.txt`).

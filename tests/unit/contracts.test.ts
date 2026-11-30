@@ -15,8 +15,8 @@ describe('contract and adapter', () => {
   it('adapts a valid 1.0 manifest into the internal model', () => {
     const r = applyContract(manifest())
     expect(r.contract).toBe('1.0')
-    expect(r.provisional).toBe(true)
-    expect(r.notices.join()).toMatch(/provisional/)
+    expect(r.provisional).toBe(false)
+    expect(r.notices).toEqual([])
     expect(r.meta.workflows).toEqual(['local'])
     expect(r.meta.bundleId).toMatch(/^kopt-[0-9a-f]{16}$/)
     expect(r.meta.seeds.starts).toHaveLength(4)
