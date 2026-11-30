@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "kinopt-vis: offline viewer for KinOpt run bundles"
+type: software
+authors:
+  - family-names: "Mishra"
+    given-names: "Abhinav"
+repository-code: "https://github.com/BioVisForge/kinopt-vis"
+license: "BSD-3-Clause"
+keywords:
+  - "kinopt"
+  - "phosphoproteomics"
+  - "kinase-substrate"
+  - "signaling-networks"
+  - "systems-biology"
+  - "bioinformatics"
+  - "visualization"
+  - "svelte"
+  - "offline-first"
