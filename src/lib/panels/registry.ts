@@ -27,6 +27,21 @@ import Vertex from './weights/Vertex.svelte'
 import Beta from './weights/Beta.svelte'
 import WDist from './weights/Dist.svelte'
 import BoundPressure from './weights/BoundPressure.svelte'
+import Decomposition from './control/Decomposition.svelte'
+import CtlEdgeLoad from './control/EdgeLoad.svelte'
+import Dominance from './control/Dominance.svelte'
+import FragilityDist from './control/FragilityDist.svelte'
+import FragileTop from './control/FragileTop.svelte'
+import LoadBar from './control/LoadBar.svelte'
+import LoadBreadth from './control/LoadBreadth.svelte'
+import LoadPressure from './control/LoadPressure.svelte'
+import KoDist from './control/KoDist.svelte'
+import KoTop from './control/KoTop.svelte'
+import KoMatrix from './control/KoMatrix.svelte'
+import KoSite from './control/KoSite.svelte'
+import NetAlpha from './network/Alpha.svelte'
+import NetDag from './network/Dag.svelte'
+import NetDegree from './network/Degree.svelte'
 import Constraints from './diag/Constraints.svelte'
 import Kkt from './diag/Kkt.svelte'
 import KktMult from './diag/KktMult.svelte'
@@ -39,6 +54,9 @@ const EST: Requirement = { table: 'estimated', columns: ['entity', 'site', 'time
 const FIT = [OBS, EST]
 const ALPHA: Requirement = { table: 'edge_weights', columns: ['protein', 'psite', 'kinase', 'alpha'] }
 const BETA: Requirement = { table: 'regulator_weights', columns: ['kinase', 'component', 'beta', 'lower', 'upper'] }
+const KO: Requirement = { table: 'knockouts', columns: ['protein', 'psite', 'kinase', 'delta_auc_abs', 'delta_peak_abs', 'baseline_auc_abs', 'knockout_auc_abs', 'ko_rank_site'] }
+const LOAD: Requirement = { table: 'kinase_load', columns: ['kinase', 'n_targets', 'total_load_auc_abs', 'frac_beta_at_bound'] }
+const FRAG: Requirement = { table: 'target_fragility', columns: ['protein', 'psite', 'fragility', 'dominant_kinase', 'n_kinases'] }
 const ACT: Requirement = { table: 'kinase_activity', columns: ['kinase', 'time', 'activity'] }
 
 export const PANELS: PanelDef[] = [
@@ -118,6 +136,55 @@ export const PANELS: PanelDef[] = [
   { id: 'w-bound-pressure', topic: 'weights', title: 'β at bounds per kinase', requires: [{ table: 'bound_pressure', columns: ['kinase', 'n_beta_sites', 'n_beta_at_lower', 'n_beta_at_upper', 'frac_beta_at_bound'] }], minSchema: '1.0',
     source: { fn: 'kinopt.analysis.bound_pressure', audit: ['bound_pressure', 'A3'] },
     description: 'β components at the lower bound, the upper bound or inside, per kinase.', component: BoundPressure },
+
+  // ------------------------------------------------------------------ contributions & knockouts
+  { id: 'ctl-decomposition', topic: 'control', title: 'Target reconstruction and contributions', requires: [{ table: 'contributions', columns: ['protein', 'psite', 'kinase', 'time', 'contribution'] }, { table: 'edge_load', columns: ['protein', 'psite', 'kinase', 'rank_in_target'] }, OBS], minSchema: '1.0',
+    source: { fn: 'kinopt.analysis.contributions, edge_load', audit: ['A12'] },
+    description: 'Observed, predicted (Σ contributions with the run’s transform) and the top-ranked contributions α_ik a_k(t) of the selected site.', component: Decomposition },
+  { id: 'ctl-edge-load', topic: 'control', title: 'Edge load of a site', requires: [{ table: 'edge_load', columns: ['protein', 'psite', 'kinase', 'alpha', 'edge_load_auc_abs', 'rank_in_target'] }], minSchema: '1.0',
+    source: { fn: 'kinopt.analysis.edge_load', audit: ['edge_load'] },
+    description: '|AUC| of each kinase’s contribution to the selected site, ranked.', component: CtlEdgeLoad },
+  { id: 'ctl-dominance', topic: 'control', title: 'Dominant kinase per time window', requires: [{ table: 'target_dominance', columns: ['protein', 'psite', 'window', 'dominant_kinase', 'share'] }], minSchema: '1.0',
+    source: { fn: 'kinopt.analysis.target_dominance', audit: ['target dominance CSV'] },
+    description: 'Share of the dominant kinase per site, overall and in the early, mid and late windows, labelled with the kinase.', component: Dominance },
+  { id: 'ctl-fragility-dist', topic: 'control', title: 'Target control dominance distribution', requires: [FRAG], minSchema: '1.0',
+    source: { fn: 'kinopt.analysis.target_fragility', audit: ['A4', 'S4'] },
+    description: 'Histogram of fragility, the overall share of each site’s dominant kinase.', component: FragilityDist },
+  { id: 'ctl-fragile-top', topic: 'control', title: 'Most fragile targets', requires: [FRAG], minSchema: '1.0',
+    source: { fn: 'kinopt.analysis.target_fragility', audit: ['A5', 'S5'] },
+    description: 'The 25 sites most dominated by one kinase, with the kinase and number of kinases.', component: FragileTop },
+  { id: 'ctl-load', topic: 'control', title: 'Kinase control load', requires: [LOAD], minSchema: '1.0',
+    source: { fn: 'kinopt.analysis.kinase_load', audit: ['A1', 'S1'] },
+    description: 'Total activity each kinase routes to its targets, top 25.', component: LoadBar },
+  { id: 'ctl-breadth-load', topic: 'control', title: 'Kinase breadth vs control load', requires: [LOAD], minSchema: '1.0',
+    source: { fn: 'kinopt.analysis.kinase_load', audit: ['A2', 'S2'] },
+    description: 'Number of targets against total load; kinases above a threshold labelled.', component: LoadBreadth },
+  { id: 'ctl-pressure-load', topic: 'control', title: 'Constraint pressure vs control load', requires: [LOAD], minSchema: '1.0',
+    source: { fn: 'kinopt.analysis.kinase_load', audit: ['A3', 'S3'] },
+    description: 'Fraction of β at a bound against total load.', component: LoadPressure },
+  { id: 'ko-dist', topic: 'control', title: 'Distribution of knockout effects', requires: [KO], minSchema: '1.0',
+    source: { fn: 'kinopt.analysis.knockouts', audit: ['A7', 'S7'] },
+    description: 'Histogram of ΔAUC over all edges: activating to the right, suppressing to the left.', component: KoDist },
+  { id: 'ko-top', topic: 'control', title: 'Strongest activating and suppressing edges', requires: [KO], minSchema: '1.0',
+    source: { fn: 'kinopt.analysis.knockouts', audit: ['A8', 'A9', 'S8'] },
+    description: 'The edges with the largest and the smallest ΔAUC.', component: KoTop },
+  { id: 'ko-matrix', topic: 'control', title: 'Kinase × target knockout heatmap', requires: [{ table: 'knockout_matrix', columns: ['kinase', 'protein', 'psite', 'kinase_order', 'target_order', 'effect', 'selected'] }, KO], minSchema: '1.0',
+    source: { fn: 'kinopt.analysis.knockout_matrix', audit: ['A10'] },
+    description: 'Knockout effect of every kinase on every target (ΔAUC from the bundle, or Δpeak recomputed), diverging around 0; empty cells have no edge.', component: KoMatrix },
+  { id: 'ko-site', topic: 'control', title: 'Knockouts of a site', requires: [KO], minSchema: '1.0',
+    source: { fn: 'kinopt.analysis.knockouts', audit: ['A app side table'] },
+    description: 'ΔAUC of removing each kinase of the selected site, largest first.', component: KoSite },
+
+  // ------------------------------------------------------------------ network
+  { id: 'net-alpha', topic: 'network', title: 'Kinase → target network', requires: [{ table: 'network_edges', columns: ['kinase', 'target', 'alpha', 'delta_auc_abs', 'sign', 'weight'] }, { table: 'network_nodes', columns: ['node', 'kind', 'is_dominant', 'degree'] }], minSchema: '1.0',
+    source: { fn: 'kinopt.analysis.network_edges, network_nodes', audit: ['A13', 'A14', 'A15', 'C19'] },
+    description: 'Every edge from kinase to target, width by |α| or |ΔAUC|, coloured by knockout sign; filter activating or suppressing edges.', component: NetAlpha },
+  { id: 'net-control-dag', topic: 'network', title: 'Control DAG (protein → site → kinase)', requires: [KO, { table: 'control_dag', columns: ['source', 'target', 'source_kind', 'target_kind', 'weight', 'sign'] }], minSchema: '1.0',
+    source: { fn: 'kinopt.analysis.control_dag', audit: ['A16', 'S9'] },
+    description: 'For a chosen protein, its sites and the kinases whose knockout changes them most; solid activating, dashed inhibitory.', component: NetDag },
+  { id: 'net-degree', topic: 'network', title: 'Node degree', requires: [{ table: 'network_nodes', columns: ['node', 'kind', 'degree'] }], minSchema: '1.0',
+    source: { fn: 'kinopt.analysis.network_nodes', audit: ['network_nodes'] },
+    description: 'How many targets each kinase reaches and how many kinases each target has.', component: NetDegree },
 
   // ------------------------------------------------------------------ diagnostics
   { id: 'diag-constraints', topic: 'diag', title: 'Constraint checks', requires: [{ table: 'constraint_checks', columns: ['check', 'label', 'residual', 'tolerance', 'passed'] }], minSchema: '1.0',

@@ -164,3 +164,20 @@ describe('scenarios match KinOpt (kinopt.analysis on the same edits)', () => {
     console.log('max relative error per quantity:', JSON.stringify(errors))
   })
 })
+
+import { knockoutMatrix } from '../../src/lib/resim/matrix'
+describe.each(['synthetic', 'synthetic-clip'])('knockout_matrix port reproduces the bundle grid of %s', (fx) => {
+  it('order, cells, nulls and selection', async () => {
+    const { b } = await open(fx)
+    const ko = await b.table('knockouts')
+    const rowsKo = Array.from({ length: ko.rows }, (_, i) => ({ protein: str(ko, 'protein')[i]!, psite: str(ko, 'psite')[i], kinase: str(ko, 'kinase')[i]!, effect: num(ko, 'delta_auc_abs')[i] }))
+    const ours = knockoutMatrix(rowsKo)
+    const t = await b.table('knockout_matrix')
+    expect(ours).toHaveLength(t.rows)
+    for (let i = 0; i < t.rows; i++) {
+      const row = ours.find((c) => c.kinase === str(t, 'kinase')[i] && c.protein === str(t, 'protein')[i] && c.psite === str(t, 'psite')[i])!
+      expect([row.kinase_order, row.target_order, row.selected]).toEqual([num(t, 'kinase_order')[i], num(t, 'target_order')[i], bool(t, 'selected')[i]])
+      close(`matrix ${row.kinase} ${row.protein}`, row.effect, num(t, 'effect')[i])
+    }
+  })
+})
