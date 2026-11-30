@@ -29,3 +29,13 @@ test('compare none vs clip: runs, config difference, figures, CSV and HTML repor
   expect(errors).toEqual([])
   expect(net).toEqual([])
 })
+
+test('a third open bundle is overlaid on the compared site fit', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.goto(APP)
+  await openZip(page, 'synthetic', 'synthetic-clip', 'synthetic-softplus')
+  await waitVerified(page)
+  await page.click('[data-testid=tab-compare]')
+  await expect(page.locator('[data-testid=compare-ready]')).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator('[data-figure=fit]')).toContainText('synthetic-softplus.kinopt.zip')
+})

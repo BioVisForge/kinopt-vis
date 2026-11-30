@@ -35,7 +35,7 @@ async function open(name: string) {
   return { b, r: await loadResim(b) }
 }
 
-describe.each(['synthetic', 'synthetic-clip'])('engine reproduces the bundle tables of %s', (fx) => {
+describe.each(['synthetic', 'synthetic-clip', 'synthetic-softplus'])('engine reproduces the bundle tables of %s', (fx) => {
   it('estimated (run transform), kinase_activity, contributions', async () => {
     const { b, r } = await open(fx)
     expect(r.notes).toEqual([])

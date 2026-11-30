@@ -7,6 +7,7 @@ Every bundle here is written by **KinOpt** itself on its shipped **synthetic** e
 |---|---|
 | `synthetic.kinopt.zip` | the example as shipped: 4 starts, `prediction_transform = "none"` |
 | `synthetic-clip.kinopt.zip` | the same inputs with `prediction_transform = "clip"` (run comparison) |
+| `synthetic-softplus.kinopt.zip` | the same inputs with `prediction_transform = "softplus"` (a third run: overlays) |
 | `variants/*.kinopt.zip` | loader-test variants derived from `synthetic` with pyarrow (see `VARIANTS` in the script) |
 
 Producer: KinOpt 0.11.0 (`kinopt==0.11.0` from PyPI, tag `v0.11.0` = `899b737`), pinned in

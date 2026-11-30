@@ -10,6 +10,7 @@
   import { deltasCsv, reportHtml } from '../compare/report'
   import { download } from '../export/figure'
   import { fmt, symlogTicks, fineTick } from '../panels/common'
+  import { loadSitePoints, type SitePoint } from '../derive/sites'
 
   let cmp = $state.raw<Comparison | null>(null)
   let error = $state<string | null>(null)
@@ -26,6 +27,13 @@
       .then((c) => (cmp = c))
       .catch((e) => (error = (e as Error).message))
   })
+  // further open bundles are overlaid on the site fit (phoskintime-vis's extra overlays)
+  let others = $state.raw<{ label: string; points: SitePoint[] }[]>([])
+  $effect(() => {
+    const extra = app.bundles.filter((x) => x !== A && x !== B)
+    Promise.all(extra.map((x) => loadSitePoints(x))).then((ps) => (others = ps.map((points, i) => ({ label: extra[i].label, points }))))
+  })
+  const overlay = $derived(others.flatMap((o) => o.points.filter((p) => p.key === site && p.est !== null).sort((x, y) => x.time - y.time).map((p) => ({ time: p.time, value: p.est, run: o.label }))))
   const site = $derived(cmp ? (cmp.fit.find((f) => f.siteKey === app.ctx.site)?.siteKey ?? cmp.fit[0]?.siteKey) : null)
   const fitRows = $derived((cmp?.fit ?? []).filter((f) => f.siteKey === site).sort((x, y) => x.time - y.time))
   const fitLines = $derived([...fitRows.filter((r) => r.a !== null).map((r) => ({ time: r.time, value: r.a, run: 'A estimated' })), ...fitRows.filter((r) => r.b !== null).map((r) => ({ time: r.time, value: r.b, run: 'B estimated' }))])
@@ -119,12 +127,13 @@
       <section class="box">
         <h3>Fit of a site: A vs B ({fitRows[0]?.site ?? '—'})</h3>
         <div data-figure="fit">
-          <Plot height={240} grid x={{ type: 'symlog', ticks: symlogTicks(Math.max(1, ...fitRows.map((r) => r.time))), label: 'Time (min), symlog' }} y={{ label: 'Level' }} color={{ scheme: { 'A estimated': '#0072B2', 'B estimated': '#D55E00', observed: '#1d2330' }, legend: true }}>
+          <Plot height={240} grid x={{ type: 'symlog', ticks: symlogTicks(Math.max(1, ...fitRows.map((r) => r.time))), label: 'Time (min), symlog' }} y={{ label: 'Level' }} color={{ scheme: { 'A estimated': '#0072B2', 'B estimated': '#D55E00', observed: '#1d2330', ...Object.fromEntries(others.map((o, i) => [o.label, ['#009E73', '#CC79A7', '#56B4E9', '#E69F00', '#999999'][i % 5]])) }, legend: true }}>
+            <Line data={overlay} x="time" y="value" z="run" stroke="run" strokeWidth={1.2} strokeDasharray="2 2" />
             <Line data={fitLines} x="time" y="value" z="run" stroke="run" strokeWidth={2} />
             <Dot data={fitRows.filter((r) => r.observed !== null).map((r) => ({ time: r.time, value: r.observed, run: 'observed' }))} x="time" y="value" fill="run" symbol="square" r={3} />
           </Plot>
         </div>
-        <p class="hint">Choose the site in any section’s context bar.{cmp.sitesOnlyA.length || cmp.sitesOnlyB.length ? ` Sites only in A: ${cmp.sitesOnlyA.join(', ') || 'none'}; only in B: ${cmp.sitesOnlyB.join(', ') || 'none'}.` : ''}</p>
+        <p class="hint">Choose the site in any section’s context bar.{others.length ? ` Dotted: ${others.length} further open bundle(s).` : ''}{cmp.sitesOnlyA.length || cmp.sitesOnlyB.length ? ` Sites only in A: ${cmp.sitesOnlyA.join(', ') || 'none'}; only in B: ${cmp.sitesOnlyB.join(', ') || 'none'}.` : ''}</p>
       </section>
       <section class="box">
         <h3>Knockout effects: A vs B</h3>
