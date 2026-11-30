@@ -1,0 +1,151 @@
+/* Design tokens. Light is also the print/export theme (.kov-light). Contrast checked (WCAG AA)
+   for text tokens on their surfaces; see docs/decisions/0004-ui-stack.md. */
+:root,
+.kov-light {
+  --kov-bg: #f6f7f9;
+  --kov-surface: #ffffff;
+  --kov-surface-2: #f1f3f6;
+  --kov-border: #dde1e7;
+  --kov-border-strong: #c3c9d2;
+  --kov-ink: #1b1f27; /* text, neutral marks */
+  --kov-ink-2: #48505e; /* secondary text: 8.3:1 on white */
+  --kov-ink-3: #5f6776; /* tertiary text: 5.9:1 on white */
+  --kov-accent: #3e3a8f; /* indigo: not a data hue (Okabe–Ito has no indigo) */
+  --kov-accent-ink: #ffffff;
+  --kov-accent-soft: #ebeaf7;
+  --kov-focus: #3e3a8f;
+  --kov-warn-bg: #fff4d6;
+  --kov-warn-border: #c98a00;
+  --kov-warn-ink: #5c3d00;
+  --kov-ok-bg: #dff3e5;
+  --kov-ok-ink: #135c2b;
+  --kov-bad-bg: #fbe0e0;
+  --kov-bad-ink: #8a1414;
+  --kov-shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
+  --kov-shadow-pop: 0 10px 30px rgba(16, 24, 40, 0.18);
+  --svelteplot-bg: var(--kov-surface);
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --kov-bg: #12151b;
+  --kov-surface: #1a1e26;
+  --kov-surface-2: #222733;
+  --kov-border: #2e3442;
+  --kov-border-strong: #3d4556;
+  --kov-ink: #e6e9ef; /* 13.9:1 on surface */
+  --kov-ink-2: #b8bfcc; /* 9.1:1 */
+  --kov-ink-3: #9aa3b2; /* 6.5:1 */
+  --kov-accent: #b4b1ff;
+  --kov-accent-ink: #15133a;
+  --kov-accent-soft: #2b2a4d;
+  --kov-focus: #b4b1ff;
+  --kov-warn-bg: #3a2f12;
+  --kov-warn-border: #c98a00;
+  --kov-warn-ink: #ffdd8a;
+  --kov-ok-bg: #173323;
+  --kov-ok-ink: #8fe0a9;
+  --kov-bad-bg: #3d1c1f;
+  --kov-bad-ink: #ffb3b3;
+  --kov-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --kov-shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+
+:root {
+  --kov-font: 'PKV Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --kov-radius: 8px;
+  --kov-radius-sm: 5px;
+  --kov-space-1: 4px;
+  --kov-space-2: 8px;
+  --kov-space-3: 12px;
+  --kov-space-4: 16px;
+  --kov-space-5: 24px;
+  --kov-text-xs: 0.75rem;
+  --kov-text-sm: 0.84rem;
+  --kov-text-md: 0.92rem;
+  --kov-text-lg: 1.05rem;
+}
+[data-density='compact'] {
+  --kov-space-2: 5px;
+  --kov-space-3: 8px;
+  --kov-space-4: 10px;
+  --kov-space-5: 14px;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--kov-bg);
+  color: var(--kov-ink);
+  font-family: var(--kov-font);
+  font-size: 15px;
+}
+* {
+  box-sizing: border-box;
+}
+code {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 0.85em;
+  background: var(--kov-surface-2);
+  padding: 0 3px;
+  border-radius: 3px;
+}
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  border: 1px solid var(--kov-border-strong);
+  background: var(--kov-surface);
+  border-radius: var(--kov-radius-sm);
+  padding: 3px 10px;
+  font-size: var(--kov-text-sm);
+}
+button:hover {
+  background: var(--kov-surface-2);
+}
+button.primary {
+  background: var(--kov-accent);
+  color: var(--kov-accent-ink);
+  border-color: var(--kov-accent);
+}
+button.ghost {
+  border-color: transparent;
+  background: transparent;
+}
+select,
+input[type='text'],
+input[type='number'],
+input[type='search'] {
+  background: var(--kov-surface);
+  border: 1px solid var(--kov-border-strong);
+  border-radius: var(--kov-radius-sm);
+  padding: 3px 6px;
+  font-size: var(--kov-text-sm);
+}
+:focus-visible {
+  outline: 2px solid var(--kov-focus);
+  outline-offset: 2px;
+}
+a {
+  color: var(--kov-accent);
+}
+table {
+  font-variant-numeric: tabular-nums;
+}
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* SveltePlot text follows the theme */
+.svelteplot {
+  color: var(--kov-ink);
+}

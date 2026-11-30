@@ -277,7 +277,8 @@ handling is the main risk, so it is tested on its own, §5.)
 ### 5.1 Fixtures (decision 1)
 
 - `tests/fixtures/make_fixtures.py` (run with a Python that has KinOpt installed): `write_example` + `api.run` in the
-  neutral folder `/tmp/kinopt-example` (so no user path enters the manifest's `config`), twice: `synthetic` (the
+  neutral, real folder `/tmp/kinopt-example` (KinOpt resolves symlinks, so it must not be a link; no user path enters
+  the manifest's `config`; the folder is deleted when the script ends), twice: `synthetic` (the
   example as shipped: 4 starts, `prediction_transform = "none"`) and `synthetic-clip` (the same inputs with
   `prediction_transform = "clip"`, for the comparison tests). It copies each zip to `tests/fixtures/` and writes the
   mutated copies of §5.2 with pyarrow. All values are KinOpt's synthetic example (seeded random numbers); no real data.
@@ -378,12 +379,20 @@ Each PR: tests for what it adds, CI green, merged with a merge commit.
    metadata, CSV header comment, TikZ comment, compare report) is marked `UNVERIFIED`. Unlisted extra files → a warning
    only. Manifest-schema failures, an unsupported major version and a missing core table stay hard refusals.
    Verification therefore runs before the bundle opens.
+   Addition (approved 2026-11-30): a table whose Parquet type differs from the contract dtype, or with a null in a
+   non-nullable column, is treated like a checksum mismatch (refused, with "Open unverified"). Types come from the
+   Parquet schema and nulls from the column chunks' null counts, so no table is decoded to check it.
 4. **Required checks**: the job names are listed in §5.5; the owner adds them to the ruleset.
 5. **Contract**: `contracts/kinopt/1.0` from the `v0.11.0` tag; until the tag exists, from `release/0.11.0-defaults`
-   @ `fee1b11`, marked provisional; re-vendored from the tag when it appears (the fixtures job then installs
-   `kinopt==0.11.0`).
+   @ `fee1b11`, marked provisional; when the tag appears: re-vendor from it (`scripts/sync-contract.mjs`), remove the
+   provisional mark (`adapters/v1.ts`, `SOURCE.md`), and pin the fixtures job to `kinopt==0.11.0` from PyPI
+   (`tests/requirements-fixtures.txt`).
 6. **Branding**: text only for now; a logo later in the BioVisForge style used by KinOpt.
 7. **Control DAG**: any protein selectable as the root, recomputed in the browser.
+8. **KinOpt limits from the audit** filed upstream (label enhancement): per-start dual feasibility and complementary
+   slackness ([bibymaths/KinOpt#17](https://github.com/bibymaths/KinOpt/issues/17), contract 1.1, affects `ms-kkt`);
+   `kinopt bundle` for 0.10.x results ([bibymaths/KinOpt#18](https://github.com/bibymaths/KinOpt/issues/18), low
+   priority, affects Compare). kinopt-vis does not change KinOpt.
 
 ## 8. Engineering parity with phoskintime-vis (checklist)
 
@@ -392,35 +401,35 @@ Every cross-cutting feature of phoskintime-vis @ `493e9bd`, implemented the same
 
 | # | Feature | phoskintime-vis implementation | kinopt-vis status |
 |---|---|---|---|
-| 1 | Panel registry with availability from bundle contents (tables, columns, arrays, min schema) | `panels/registry.ts`, `types.ts`, `availability.ts` | planned |
-| 2 | Panel card: title, ⋯ menu, "View data", copy deep link, notes, loading state | `panels/PanelCard.svelte`, `Loading.svelte`, `ui/RawRows.svelte` | planned |
-| 3 | Sections by scientific question, sidebar navigation | `ui/state.svelte.ts` `SECTIONS`, `Sidebar`, `SectionView` | planned |
-| 4 | Global context bar driving dependent panels and the URL hash | `ui/ContextBar.svelte`, `hashFor`/`parseHash` | planned |
-| 5 | Inspector (bundle identity, sha256 badge and file list, panel definition) | `ui/Inspector.svelte` | planned |
-| 6 | Command palette (Ctrl/⌘+K: sections, panels, entities, actions) | `ui/CommandPalette.svelte`, `palette.ts` | planned |
-| 7 | Help dialog and keyboard shortcuts (`?`, Ctrl/⌘+K, Tab order) | `ui/Help.svelte`, `App.svelte` keydown | planned |
-| 8 | Theming: light/dark, comfortable/compact density, design tokens, persisted | `app.css`, `state.svelte.ts` (localStorage) | planned |
-| 9 | Colour system: Okabe–Ito, viridis, RdBu; `setPlotDefaults` | `ui/palette.ts`, `App.svelte` | planned |
-| 10 | Bundled font (PKV Sans, OFL) for UI and exports, no font request | `assets/fonts`, `export/fonts.ts` | planned |
-| 11 | Open bundles: folder picker, zip, drag and drop, several bundles at once | `ui/Opener.svelte`, `sources/*` | planned |
-| 12 | Manifest validation with precompiled ajv validators (no eval; CSP) | `scripts/build-validators.mjs`, `contracts/*` | planned |
-| 13 | sha256 verification of every file | `model/bundle.ts` `verify`, `io/sha256.ts` | planned (runs before opening, decision 3) |
-| 14 | Parquet decode in a worker (hyparquet), null → NaN + validity, never 0 | `io/parquet.ts`, `workers/*` | planned |
-| 15 | `.npy` reader | `io/npy.ts` | planned |
-| 16 | Render queue (one panel per frame), table prefetch | `ui/renderQueue.ts`, `LoadedBundle.prefetch` | planned |
-| 17 | Fast canvas layers for large dot/line sets (`?fast=0` to disable) | `plot/fast/*`, `panels/shared/FastLines` | planned |
-| 18 | Pan/zoom on scatter plots, "export current view" | `plot/zoom/*` | planned |
-| 19 | Exports: PNG (600 dpi), SVG, vector PDF (jsPDF + svg2pdf.js), CSV data, TikZ/PGFPlots; batch "export all" (zip); width fit check | `export/*`, `tikz/*` | planned |
-| 20 | Export provenance (bundle id, panel id, version in footers/metadata) | `export/formats.ts`, `compose.ts` | planned (+ `UNVERIFIED` mark, decision 3) |
+| 1 | Panel registry with availability from bundle contents (tables, columns, arrays, min schema) | `panels/registry.ts`, `types.ts`, `availability.ts` | done (PR #4) |
+| 2 | Panel card: title, ⋯ menu, "View data", copy deep link, notes, loading state | `panels/PanelCard.svelte`, `Loading.svelte`, `ui/RawRows.svelte` | done (PR #4) |
+| 3 | Sections by scientific question, sidebar navigation | `ui/state.svelte.ts` `SECTIONS`, `Sidebar`, `SectionView` | done (PR #4): 11 sections |
+| 4 | Global context bar driving dependent panels and the URL hash | `ui/ContextBar.svelte`, `hashFor`/`parseHash` | done (PR #4): site / kinase (+ protein for the DAG) |
+| 5 | Inspector (bundle identity, sha256 badge and file list, panel definition) | `ui/Inspector.svelte` | done (PR #4) |
+| 6 | Command palette (Ctrl/⌘+K: sections, panels, entities, actions) | `ui/CommandPalette.svelte`, `palette.ts` | done (PR #4): sections, panels, sites, kinases, actions |
+| 7 | Help dialog and keyboard shortcuts (`?`, Ctrl/⌘+K, Tab order) | `ui/Help.svelte`, `App.svelte` keydown | done (PR #4) |
+| 8 | Theming: light/dark, comfortable/compact density, design tokens, persisted | `app.css`, `state.svelte.ts` (localStorage) | done (PR #4) |
+| 9 | Colour system: Okabe–Ito, viridis, RdBu; `setPlotDefaults` | `ui/palette.ts`, `App.svelte` | done (PR #4) |
+| 10 | Bundled font (PKV Sans, OFL) for UI and exports, no font request | `assets/fonts`, `export/fonts.ts` | done (PR #4) |
+| 11 | Open bundles: folder picker, zip, drag and drop, several bundles at once | `ui/Opener.svelte`, `sources/*` | done (PR #4) |
+| 12 | Manifest validation with precompiled ajv validators (no eval; CSP) | `scripts/build-validators.mjs`, `contracts/*` | done (PR #4) |
+| 13 | sha256 verification of every file | `model/bundle.ts` `verify`, `io/sha256.ts` | done (PR #4): before opening, with the contract checks (decision 3) |
+| 14 | Parquet decode in a worker (hyparquet), null → NaN + validity, never 0 | `io/parquet.ts`, `workers/*` | done (PR #4) |
+| 15 | `.npy` reader | `io/npy.ts` | done (PR #4) |
+| 16 | Render queue (one panel per frame), table prefetch | `ui/renderQueue.ts`, `LoadedBundle.prefetch` | done (PR #4) |
+| 17 | Fast canvas layers for large dot/line sets (`?fast=0` to disable) | `plot/fast/*`, `panels/shared/FastLines` | ported (PR #4); first used by the fit panels |
+| 18 | Pan/zoom on scatter plots, "export current view" | `plot/zoom/*` | ported (PR #4); first used by the fit panels |
+| 19 | Exports: PNG (600 dpi), SVG, vector PDF (jsPDF + svg2pdf.js), CSV data, TikZ/PGFPlots; batch "export all" (zip); width fit check | `export/*`, `tikz/*` | ported (PR #4); export e2e with the fit panels |
+| 20 | Export provenance (bundle id, panel id, version in footers/metadata) | `export/formats.ts`, `compose.ts` | done (PR #4), with the UNVERIFIED mark (decision 3) |
 | 21 | Run comparison A vs B (+ overlays), aligned by order hash, HTML report, CSV | `ui/Compare.svelte`, `derive/compare.ts`, `compare/*` | planned |
-| 22 | Accessibility: native `<dialog>`, WAI-ARIA menus/listbox/combobox, AA contrast tokens, axe in e2e (light + dark, every section) | `ui/*`, `tests/e2e/ui.spec.ts` | planned |
-| 23 | Perf spans for timing tests | `perf/spans.ts` | planned |
-| 24 | Single-file offline build (`vite build --mode single`, vite-plugin-singlefile), strict CSP, size budget 2.5 MB | `vite.config.ts`, `index.html` | planned (CSP without phoskintime-vis's localhost engine allowance) |
-| 25 | Pages build with demo bundle | `vite build`, `scripts/copy-demo.mjs`, `pages.yml` | planned |
-| 26 | Unit tests (vitest, node env), parity tests against the producer's own code | `tests/unit`, `tests/parity`, `tests/reference` | planned |
-| 27 | E2E (Playwright, Chromium + Firefox, `file://`), downloads, axe | `playwright.config.ts`, `tests/e2e` | planned (+ no-network assertion) |
-| 28 | Lint (eslint) and type check (`svelte-check --fail-on-warnings`) | `eslint.config.js`, `tsconfig.json` | planned |
-| 29 | CI jobs as in phoskintime-vis | `.github/workflows/ci.yml` | planned (+ fixtures job) |
+| 22 | Accessibility: native `<dialog>`, WAI-ARIA menus/listbox/combobox, AA contrast tokens, axe in e2e (light + dark, every section) | `ui/*`, `tests/e2e/ui.spec.ts` | done (PR #4): axe on every panel section, light and dark, Chromium and Firefox |
+| 23 | Perf spans for timing tests | `perf/spans.ts` | done (PR #4) |
+| 24 | Single-file offline build (`vite build --mode single`, vite-plugin-singlefile), strict CSP, size budget 2.5 MB | `vite.config.ts`, `index.html` | done (PR #4): 1.38 MB; CSP without network (connect-src self/blob/data) |
+| 25 | Pages build with demo bundle | `vite build`, `scripts/copy-demo.mjs`, `pages.yml` | build done (PR #4); deploy in the Pages PR |
+| 26 | Unit tests (vitest, node env), parity tests against the producer's own code | `tests/unit`, `tests/parity`, `tests/reference` | unit done (PR #4); parity tests with the resim engine |
+| 27 | E2E (Playwright, Chromium + Firefox, `file://`), downloads, axe | `playwright.config.ts`, `tests/e2e` | done (PR #4), with the no-network assertion |
+| 28 | Lint (eslint) and type check (`svelte-check --fail-on-warnings`) | `eslint.config.js`, `tsconfig.json` | done (PR #4) |
+| 29 | CI jobs as in phoskintime-vis | `.github/workflows/ci.yml` | done (PR #4) + fixtures job |
 | 30 | Visual snapshot tests | `tests/visual` | not planned for v0.1.0 (phoskintime-vis's are host-specific PNGs; e2e + axe cover rendering) — to revisit |
 | 31 | What-if | engine over HTTP (`ui/WhatIf.svelte`) | different by design: in-browser from `resim/` (§4) |
 
@@ -433,16 +442,16 @@ Status is tracked in `PLOT_AUDIT.md` §C.
 
 | # | Section (`id`) | Panels (component basis) |
 |---|---|---|
-| 1 | Overview (`overview`) | run identity, verification, model card (equation from `resim/model.json`), tiles as the 0.11 GUI (C22), counts (N2), missing / skipped / warnings, provenance (config, logs, inputs) — `ui/Overview` (A) |
-| 2 | Inputs & coverage (`inputs`) | `in-degree` (BarX histograms, N), `in-availability` (Cell grid, A Heatmap), `in-range` (RuleX + Dot, N) |
-| 3 | Fit quality (`fit`) | `fit-site` (A TimeSeries + residual strip), `fit-gof` (A shared/Gof with `stdBandOffsets`), `fit-resid-diag` (histogram + KDE, Q-Q, ACF, cumulative: N from Line/RectY/Dot/RuleY), `fit-resid-time` (A Residuals), `fit-resid-site` (BarX, N), `fit-heatmap` (A Heatmap, diverging), `fit-site-metrics` (BarX, N), `fit-obs-vs-rec` (A Gof), `fit-frechet` (BarX, N), `fit-metrics` (table, N) |
-| 4 | Kinase activities (`activity`) | `act-lines` (A Kinase / FastLines), `act-heatmap` (A Heatmap), `act-series` (Line per component, N), `act-summary` (BarX + table, N), `act-site-detail` (BarX, N) |
-| 5 | α / β weights (`weights`) | `w-alpha-site` (stacked BarX, N), `w-alpha-matrix` (A Heatmap), `w-vertex` (Cell, A Heatmap), `w-beta` (A PosteriorCi interval pattern, signed), `w-dist` (ECDF Line + strip Dot, N), `w-bound-pressure` (stacked BarX, N) |
-| 6 | Contributions & knockouts (`control`) | `ctl-decomposition` (Line + FastLines, N), `ctl-edge-load` (BarX, N), `ctl-dominance` (A Heatmap with labels), `ctl-fragility-dist` (RectY histogram, A), `ctl-fragile-top` (BarX, R pattern), `ctl-load`, `ctl-breadth-load`, `ctl-pressure-load` (BarX / Dot + Text, N), `ko-dist` (RectY, A), `ko-top` (BarX facets, N), `ko-matrix` (A Heatmap, diverging), `ko-site` (table + BarX, N) |
-| 7 | Network (`network`) | `net-alpha` (Dot + Arrow/Line + Text, bipartite layout, N), `net-control-dag` (layered layout, N), `net-degree` (A Insights histogram) |
-| 8 | Starts & identifiability (`starts`) | `ms-rank` (A Multistart), `ms-convergence` (Dot strips, A), `ms-spread` (A ParamParallel + range RuleX), `ms-dominance` (Cell grid, N, resim engine), `ms-kkt` (Dot vs tolerance RuleX, N) |
-| 9 | Diagnostics (`diag`) | `diag-constraints`, `diag-kkt` (Dot vs tolerance, log x, N), `diag-kkt-mult` (BarX, N), `diag-reconstruction` (Dot vs tolerance + viewer recomputation, N), `diag-negative` (BarX + table, N), Other tables (RawRows) |
-| 10 | Compare (`compare`) | A `ui/Compare`: provenance and config diff, metrics and checks, objective by start, α/β A-vs-B scatter and deltas, `fit-site` overlay, knockout ΔAUC deltas; HTML report + CSV |
-| 11 | What-if (`whatif`) | N (layout from `ui/WhatIf`): edits, knockouts, start loading, transform; baseline vs modified with `DifferenceY` shading (A protwise/Knockouts pattern) |
+| 1 | Overview (`overview`) | done (PR #4) |
+| 2 | Inputs & coverage (`inputs`) | done (PR #4) |
+| 3 | Fit quality (`fit`) | done (PR #4): 11 sections |
+| 4 | Kinase activities (`activity`) | done (PR #4): site / kinase (+ protein for the DAG) |
+| 5 | α / β weights (`weights`) | done (PR #4) |
+| 6 | Contributions & knockouts (`control`) | done (PR #4): sections, panels, sites, kinases, actions |
+| 7 | Network (`network`) | done (PR #4) |
+| 8 | Starts & identifiability (`starts`) | done (PR #4) |
+| 9 | Diagnostics (`diag`) | done (PR #4) |
+| 10 | Compare (`compare`) | done (PR #4) |
+| 11 | What-if (`whatif`) | done (PR #4) |
 
 Context bar: site and kinase (§3), plus a protein selector for `net-control-dag`.

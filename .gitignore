@@ -161,3 +161,12 @@ vite.config.ts.timestamp-*
 *.local
 /bundles/
 *.zip
+
+# kinopt-vis
+src/lib/contracts/generated/
+dist/
+dist-single/
+test-results/
+playwright-report/
+.venv/
+__pycache__/

@@ -1,0 +1,72 @@
+/**
+ * Shared panel helpers. `fmt`, `histogram`, the time ticks and the canvas threshold are from phoskintime-vis
+ * src/lib/panels/common.ts (see NOTICE); the site / kinase helpers are KinOpt's.
+ */
+import type { LoadedBundle } from '../model/bundle'
+import type { Table } from '../model/types'
+import { str } from '../transforms/table'
+
+export function colUnit(t: Table, col: string): string {
+  const u = t.columns[col]?.unit
+  return u ? ` (${u})` : ''
+}
+
+/** A target site: (protein, psite); psite null for a protein row. */
+export interface SiteOption {
+  key: string
+  protein: string
+  psite: string | null
+  label: string
+}
+
+/** Stable key of a site for the URL and maps: "protein:psite" ("protein:" for a protein row). */
+export const siteKey = (protein: string, psite: string | null) => `${protein}:${psite ?? ''}`
+export const siteLabel = (protein: string, psite: string | null) => (psite ? `${protein} ${psite}` : `${protein} (protein)`)
+
+/** Sites of a table with protein/psite columns, in first-appearance order. */
+export function sitesOf(t: Table, proteinCol = 'protein', psiteCol = 'psite'): SiteOption[] {
+  const P = str(t, proteinCol), S = str(t, psiteCol)
+  const seen = new Map<string, SiteOption>()
+  for (let i = 0; i < t.rows; i++) {
+    const k = siteKey(P[i]!, S[i])
+    if (!seen.has(k)) seen.set(k, { key: k, protein: P[i]!, psite: S[i], label: siteLabel(P[i]!, S[i]) })
+  }
+  return [...seen.values()]
+}
+
+/** Context-bar options: sites from edge_weights, kinases from regulator_weights and edge_weights. */
+export async function contextOptions(b: LoadedBundle): Promise<{ sites: SiteOption[]; kinases: string[]; proteins: string[] }> {
+  const [ew, rw] = await Promise.all([b.table('edge_weights'), b.table('regulator_weights')])
+  const sites = sitesOf(ew)
+  const kinases = [...new Set([...str(rw, 'kinase'), ...str(ew, 'kinase')].filter((x): x is string => !!x))].sort()
+  const proteins = [...new Set(sites.map((s) => s.protein))].sort()
+  return { sites, kinases, proteins }
+}
+
+export const fmt = (v: number, d = 3) => (Number.isFinite(v) ? (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(d - 1) : v.toFixed(d)) : 'n/a')
+
+/** Histogram with numpy-style equal-width bins over [min, max] (last bin closed). */
+export function histogram(values: number[], bins: number) {
+  const v = values.filter(Number.isFinite)
+  if (!v.length) return []
+  let lo = Math.min(...v), hi = Math.max(...v)
+  if (lo === hi) { lo -= 0.5; hi += 0.5 }
+  const w = (hi - lo) / bins
+  const counts = new Array(bins).fill(0)
+  for (const x of v) counts[Math.min(bins - 1, Math.floor((x - lo) / w))]++
+  return counts.map((c, i) => ({ x1: lo + i * w, x2: lo + (i + 1) * w, count: c }))
+}
+
+/** Explicit ticks for symlog time axes (automatic symlog ticks can come out negative). */
+export const TIME_TICKS = [0, 1, 10, 100, 1000]
+/** TIME_TICKS continued by decades up to tmax. */
+export function symlogTicks(tmax: number): number[] {
+  const out = [...TIME_TICKS]
+  while (out[out.length - 1] * 10 <= tmax) out.push(out[out.length - 1] * 10)
+  return out.filter((t) => t <= Math.max(tmax, 1))
+}
+
+/** Marks with more elements than this draw on canvas. */
+export const CANVAS_MIN = 1000
+/** A brush selection is applied when the pointer pauses this long. */
+export const BRUSH_SETTLE_MS = 120
