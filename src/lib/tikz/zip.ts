@@ -48,7 +48,7 @@ export function parseSettings(text: string): Partial<TikzOptions> | null {
   }
 }
 
-export function tikzFiles(models: PlotModel[], t: Pick<ExportTarget, 'id' | 'title' | 'caption' | 'report'>, options: TikzOptions, preset: TikzPreset | undefined, prov: Provenance, rows: Record<string, unknown>[] = []): Record<string, string> {
+export function tikzFiles(models: PlotModel[], t: Pick<ExportTarget, 'id' | 'title' | 'caption' | 'report'>, options: TikzOptions, preset: TikzPreset | undefined, prov: Provenance, rows: Record<string, unknown>[] = []): Record<string, string | Uint8Array> {
   const stem = stemOf(t.id)
   const fig = buildFigure(models, options, preset, stem, t.title)
   const { layout, emitted, notes } = fig
@@ -66,7 +66,7 @@ export function tikzFiles(models: PlotModel[], t: Pick<ExportTarget, 'id' | 'tit
     '',
   ].join('\n')
   const caption = [mathLabel(t.caption.replace(/\n/g, ' ')), ...notes.map(nameLabel), ...(prov.unverified ? ['UNVERIFIED data.'] : [])].join(' ')
-  const files: Record<string, string> = {
+  const files: Record<string, string | Uint8Array> = {
     [`${stem}.tex`]: header + emitted.picture,
     [`${stem}-standalone.tex`]: standalone(stem, layout, header),
     [`${stem}-caption.tex`]: caption + '\n',
@@ -75,7 +75,8 @@ export function tikzFiles(models: PlotModel[], t: Pick<ExportTarget, 'id' | 'tit
   ${stem}-standalone.tex   compiles on its own:  lualatex ${stem}-standalone.tex   (or pdflatex)
   ${stem}.tex              the tikzpicture, to \\input in your paper
   ${stem}-caption.tex      caption text, with the notes on abbreviations and omitted labels
-  data/                    data tables (full float64 precision; "nan" = missing, never zero)
+  data/                    data tables (full float64 precision; "nan" = missing, never zero) and, for very large
+                           heat maps, the image of the cells
   fonts/                   PKV Sans (SIL OFL 1.1), used by the standalone file with LuaLaTeX
 
 In your paper's preamble:
@@ -102,7 +103,7 @@ In the text:
 
 export function tikzZip(t: ExportTarget, r: Rendered, options: TikzOptions, preset: TikzPreset | undefined, prov: Provenance): Uint8Array {
   const files: Record<string, Uint8Array> = {}
-  for (const [k, v] of Object.entries(tikzFiles(modelsFrom(t, r), t, options, preset, prov, r.report.rows))) files[k] = strToU8(v)
+  for (const [k, v] of Object.entries(tikzFiles(modelsFrom(t, r), t, options, preset, prov, r.report.rows))) files[k] = typeof v === 'string' ? strToU8(v) : v
   files['fonts/PKVSans-Regular.ttf'] = Uint8Array.from(atob(fontBase64.regular), (ch) => ch.charCodeAt(0))
   files['fonts/PKVSans-Bold.ttf'] = Uint8Array.from(atob(fontBase64.bold), (ch) => ch.charCodeAt(0))
   files['fonts/OFL.txt'] = strToU8(OFL_NOTE)

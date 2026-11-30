@@ -8,6 +8,7 @@ import { barColor, luminance, sample } from './colormaps'
 import { mathLabel, nameLabel, lineHeight } from './text'
 import { num, short } from './escape'
 import { lttb } from './geometry'
+import { cellPng } from './raster'
 import { MIN_PT } from './options'
 import { okabeItoNames } from '../ui/palette'
 
@@ -15,10 +16,12 @@ import { okabeItoNames } from '../ui/palette'
 export const INLINE_ROWS = 150
 /** Points per figure that TeX draws comfortably with pdfLaTeX's fixed memory (measured: 5,000). */
 export const MAX_POINTS = 4000
+/** Heat maps with more cells than this become an image of the cells (TeX memory); axes and text stay vector. */
+export const MAX_CELLS = 3000
 
 export interface Emitted {
   picture: string
-  files: Record<string, string>
+  files: Record<string, string | Uint8Array>
   notes: string[]
   points: number
 }
@@ -30,10 +33,15 @@ const PATTERNS = ['', 'north east lines', 'north west lines', 'horizontal lines'
 
 class Writer {
   colors = new Map<string, string>()
-  files: Record<string, string> = {}
+  files: Record<string, string | Uint8Array> = {}
   notes: string[] = []
   points = 0
   private seq = 0
+  image(png: Uint8Array): string {
+    const file = `data/${this.name}-cells-${++this.seq}.png`
+    this.files[file] = png
+    return `\\kovdatadir/${file}`
+  }
   constructor(readonly name: string, readonly budget: number) {}
   color(hex: string): string {
     const key = hex.toUpperCase()
@@ -69,10 +77,10 @@ const join = (xs: (string | false | undefined)[]) => xs.filter(Boolean).join(', 
 const cs = (x: number, y: number) => `(axis cs:${short(x)},${short(y)})`
 
 /** One mark per print-resolution cell: coincident points are drawn once. */
-function distinct(pts: number[][], panel: PanelLayout, m: PlotModel): number[][] {
+function distinct(pts: number[][], panel: PanelLayout, m: PlotModel, perMm: number): number[][] {
   const seen = new Set<string>()
   return pts.filter((p) => {
-    const k = `${Math.round(fraction(m.x, panel.x.domain, p[0]) * panel.box.w * 3)}:${Math.round(fraction(m.y, panel.y.domain, p[1]) * panel.box.h * 3)}`
+    const k = `${Math.round(fraction(m.x, panel.x.domain, p[0]) * panel.box.w * perMm)}:${Math.round(fraction(m.y, panel.y.domain, p[1]) * panel.box.h * perMm)}`
     return seen.has(k) ? false : (seen.add(k), true)
   })
 }
@@ -98,14 +106,30 @@ function layerTex(l: Layer, m: PlotModel, p: PanelLayout, layout: FigureLayout, 
       const step = l.step === 'step-after' ? 'const plot mark left' : l.step === 'step-before' ? 'const plot mark right' : l.step ? 'const plot mark mid' : ''
       return [`\\addplot[${join(['no markers', `color=${w.color(colorOf(l.color, l.key))}`, lw(l.width), dashStyle(dash), step, l.opacity < 1 && `draw opacity=${l.opacity}`])}] table ${w.table(['x', 'y'], pts)};`]
     }
-    case 'segments':
-      return [`\\addplot[${join(['no markers', `color=${w.color(l.color)}`, lw(l.width), dashStyle(l.dash), l.opacity < 1 && `draw opacity=${l.opacity}`])}] table ${w.table(['x', 'y'], l.rows)};`]
+    case 'segments': {
+      let rows = l.rows
+      if (total > w.budget) {
+        // thin each polyline (NaN rows separate them); lines beyond the budget keep their end points
+        const runs: number[][][] = [[]]
+        for (const r of l.rows) {
+          if (r.every(Number.isFinite)) runs[runs.length - 1].push(r)
+          else if (runs[runs.length - 1].length) runs.push([])
+        }
+        const filled = runs.filter((r) => r.length)
+        const per = Math.max(2, Math.floor(w.budget / Math.max(1, filled.length)))
+        const step = Math.max(1, Math.ceil((filled.length * 2) / w.budget))
+        const kept = filled.filter((_, i) => i % step === 0)
+        rows = kept.flatMap((r) => [...(per < 3 ? [r[0], r[r.length - 1]] : lttb(r.map((q) => q[0]), r.map((q) => q[1]), per).map((i) => r[i])), [NaN, NaN]])
+        if (rows.length < l.rows.length) w.notes.push(`Lines are thinned for TeX (${filled.length} lines, ${kept.length} drawn); all values are in the data files.`)
+      }
+      return [`\\addplot[${join(['no markers', `color=${w.color(l.color)}`, lw(l.width), dashStyle(l.dash), l.opacity < 1 && `draw opacity=${l.opacity}`])}] table ${w.table(['x', 'y'], rows)};`]
+    }
     case 'marks': {
       let pts = l.pts.filter((q) => q.every(Number.isFinite))
       if (total > w.budget) {
         const before = pts.length
-        pts = distinct(pts, p, m)
-        if (pts.length < before) w.notes.push(`Points that coincide at print resolution are drawn once (${before} → ${pts.length}).`)
+        for (let perMm = 3; pts.length > w.budget && perMm > 0.2; perMm *= 0.75) pts = distinct(pts, p, m, perMm)
+        if (pts.length < before) w.notes.push(`Points that overlap in print are drawn once (${before} → ${pts.length}); all points are in the data files.`)
       }
       if (!pts.length) return []
       const e = legend(l.key)
@@ -145,11 +169,21 @@ function layerTex(l: Layer, m: PlotModel, p: PanelLayout, layout: FigureLayout, 
     }
     case 'cells': {
       const bar = m.colorbar
+      const hexOf = (c: (typeof l.cells)[number]) => {
+        if (c.key !== undefined) return colorOf(m.legend.find((e) => e.key === c.key)?.color ?? '#999999', c.key)
+        return Number.isFinite(c.value) && bar ? barColor(layout.colormap, bar, c.value) : null
+      }
+      const nx = m.x.categories?.length ?? 0
+      const ny = m.y.categories?.length ?? 0
+      if (l.cells.length > MAX_CELLS && nx && ny) {
+        const at = new Map(l.cells.map((c) => [c.y * nx + c.x, hexOf(c)]))
+        const file = w.image(cellPng(nx, ny, (x, y) => at.get(y * nx + x) ?? null))
+        w.notes.push(`The ${ny} × ${nx} cells are drawn as an image (too many for TeX); axes and labels are vector, values are in the data files.`)
+        return [`\\node[anchor=north west, inner sep=0pt] at (rel axis cs:0,1) {\\includegraphics[width=${mm(p.box.w)}, height=${mm(p.box.h)}, interpolate=false]{${file}}};`]
+      }
       w.points += l.cells.length
       return l.cells.flatMap((c) => {
-        let hex: string | null = null
-        if (c.key !== undefined) hex = colorOf(m.legend.find((e) => e.key === c.key)?.color ?? '#999999', c.key)
-        else if (Number.isFinite(c.value) && bar) hex = barColor(layout.colormap, bar, c.value)
+        const hex = hexOf(c)
         if (!hex) return []
         const e = legend(c.key)
         const path = `${cs(c.x - 0.47, c.y - 0.47)} rectangle ${cs(c.x + 0.47, c.y + 0.47)}`
@@ -312,6 +346,7 @@ export function preamble(layout: FigureLayout): string {
   const f = layout.fonts
   const sizes = [...new Set([f.title, f.label, f.tick, f.legend, Math.max(MIN_PT, f.tick - 1)])].sort((a, b) => a - b)
   return [
+    '\\usepackage{graphicx}',
     '\\usepackage{pgfplots}',
     '\\pgfplotsset{compat=1.18}',
     '\\usepgfplotslibrary{groupplots}',

@@ -17,8 +17,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- The TikZ export no longer copies the on-screen geometry, and no longer embeds large layers as images: dense data is
-  downsampled (lines) or drawn once where points coincide.
+- The TikZ export no longer copies the on-screen geometry. Dense series are thinned instead of embedded as 600 dpi
+  screen images; only heat maps of more than 3,000 cells use an image, built from the data.
 - Fréchet buckets are written in words ("worst 1 %") on screen and in exports; the CSV keeps KinOpt's identifiers.
 
 ### Fixed

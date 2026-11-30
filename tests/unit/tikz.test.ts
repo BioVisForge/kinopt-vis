@@ -157,15 +157,24 @@ describe('data and reproducibility', () => {
   it('large tables become data files that round-trip bit for bit', () => {
     const r = buildFigure(models, resolveOptions(undefined), undefined, 'big', 'big')
     const [file] = Object.values(r.emitted.files)
-    const rows = file.trim().split('\n').slice(1).map((l) => l.split(' ').map(Number))
+    const rows = (file as string).trim().split('\n').slice(1).map((l) => l.split(' ').map(Number))
     rows.forEach((row, i) => expect(Object.is(row[0], data[i].t) && Object.is(row[1], data[i].v)).toBe(true))
+  })
+  it('draws a very large heat map as an image of its cells, with vector axes', () => {
+    const big = plotModels(heat(names(80, 'K'), names(60, 'S')))
+    const r = buildFigure(big, resolveOptions(undefined), undefined, 'big', 'big')
+    const [name, png] = Object.entries(r.emitted.files)[0]
+    expect(name).toBe('data/big-cells-1.png')
+    expect([...(png as Uint8Array).subarray(1, 4)].map((c) => String.fromCharCode(c)).join('')).toBe('PNG')
+    expect(r.emitted.picture).toContain('\\includegraphics')
+    expect(r.notes.join(' ')).toMatch(/60 × 80 cells are drawn as an image/)
   })
   it('saves the settings in the .tex file so that an export can be reproduced', () => {
     const options = resolveOptions(undefined, { target: 'double', basePt: 10, legend: 'bottom' })
     const files = tikzFiles(models, { id: 'act-lines', title: 'T', caption: 'C α', report: undefined }, options, undefined, { bundleIds: ['kopt-x'], commits: ['KinOpt 0'], panelId: 'act-lines', viewerVersion: '0', exportDate: 'd' })
-    expect(parseSettings(files['act-lines.tex'])).toEqual(options)
+    expect(parseSettings(files['act-lines.tex'] as string)).toEqual(options)
     expect(files['act-lines-standalone.tex']).toContain('\\documentclass[border=1mm]{standalone}')
-    expect(JSON.parse(files['model.json'])).toHaveLength(1)
+    expect(JSON.parse(files['model.json'] as string)).toHaveLength(1)
     expect(files['layout.json']).toContain('"labels"')
   })
 })

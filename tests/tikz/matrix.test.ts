@@ -17,7 +17,7 @@ const targets = Object.keys(TARGETS) as TargetName[]
 const prov = { bundleIds: ['kopt-test'], commits: ['KinOpt test'], panelId: '', viewerVersion: 'test', exportDate: 'test' }
 
 if (!existsSync(IN)) throw new Error('test-results/tikz is missing: run the e2e test tests/e2e/tikz.spec.ts first')
-rmSync(OUT, { recursive: true, force: true })
+for (const b of BUNDLES) rmSync(`${OUT}/${b}`, { recursive: true, force: true })
 
 const panelsOf = (b: string) => readdirSync(`${IN}/${b}`)
 const modelsOf = (b: string, id: string): PlotModel[] => parseModels(readFileSync(`${IN}/${b}/${id}/model.json`, 'utf8'))
@@ -102,7 +102,7 @@ describe.each(BUNDLES)('%s', (bundle) => {
           mkdirSync(dirname(`${dir}/${k}`), { recursive: true })
           writeFileSync(`${dir}/${k}`, v)
         }
-        const l: FigureLayout = JSON.parse(files['layout.json'])
+        const l: FigureLayout = JSON.parse(files['layout.json'] as string)
         const probe = PROBES[id]
         const points = probe ? (await probe(b, models)).map(([x, y]) => place(models, l, x, y)) : []
         if (probe) expect(points.length, id).toBeGreaterThan(0)

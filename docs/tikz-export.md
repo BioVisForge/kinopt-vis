@@ -44,6 +44,7 @@ caption says so.
 Unzip into `figures/act-heatmap/`. In the preamble (the exact lines for your export are in its `README.txt`):
 
 ```latex
+\usepackage{graphicx}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
 \usepgfplotslibrary{groupplots}
@@ -100,7 +101,9 @@ Paste that line into *Reproduce an export* in the dialog and press *Apply*.
 - Long names are shortened in the middle; the caption lists `short = full`.
 - When categories are too dense, every k-th is labelled; the data files keep all.
 - Point labels that would overlap are left out and counted; network node names are never left out.
-- Very large series are downsampled for TeX (lines) or drawn once where points coincide.
+- Very large series are thinned for TeX (lines downsampled, overlapping points drawn once), and heat maps of more than
+  3,000 cells are drawn as an image of the cells, built from the data, under vector axes and labels. The data files
+  keep every value.
 - Legend entries are told apart by dash pattern, mark shape or hatching as well as colour.
 
 ## Checks in CI
@@ -110,6 +113,7 @@ The job *TikZ export compiles* exports every panel of the three test bundles thr
 1. checks at every target and base size that no label boxes overlap, no label leaves the figure or enters a plot
    area, and no text is below 6 pt (an estimate from font metrics);
 2. compiles the files with `pdflatex` and `lualatex` (all targets for the first bundle, single column for the others);
+   Synthetic data of real-run size (15,000 cells, 100,000 points) is compiled too;
 3. reads each PDF: page size equals the computed size, smallest font ≥ 6 pt, and values read from the bundle appear at
    their coordinates.
 
