@@ -43,8 +43,9 @@
   function onkeydown(e: KeyboardEvent) {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault()
-      // toggle by what is on screen: the flag can lag a just-closed dialog by a frame
-      app.paletteOpen = !document.querySelector('dialog[data-testid=palette]')?.hasAttribute('open')
+      // toggle by what is on screen
+      if (document.querySelector('dialog[data-testid=palette]')?.hasAttribute('open')) app.closePalette()
+      else app.openPalette()
     } else if (e.key === '?' && !(e.target as HTMLElement)?.closest('input, textarea, select')) helpOpen = true
   }
   $effect(() => {

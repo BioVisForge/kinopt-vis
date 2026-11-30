@@ -35,7 +35,7 @@
       {/if}
     </div>
     <button onclick={() => app.go('compare')} disabled={app.bundles.length < 2} data-testid="tab-compare" title="Compare two runs">Compare</button>
-    <button class="ghost kbd" onclick={() => (app.paletteOpen = true)} aria-label="Command palette" data-testid="palette-button"><kbd>{mac ? '⌘' : 'Ctrl'}</kbd><kbd>K</kbd></button>
+    <button class="ghost kbd" onclick={() => app.openPalette()} aria-label="Command palette" data-testid="palette-button"><kbd>{mac ? '⌘' : 'Ctrl'}</kbd><kbd>K</kbd></button>
     <label class="raw"><input type="checkbox" bind:checked={app.rawLines} data-testid="raw-lines" /> raw lines</label>
     <button class="ghost" onclick={() => app.setDensity(app.density === 'compact' ? 'comfortable' : 'compact')} aria-label={`Density: ${app.density}`} title="Comfortable / compact">{app.density === 'compact' ? '▤' : '☰'}</button>
     <button class="ghost" onclick={() => app.setTheme(app.theme === 'dark' ? 'light' : 'dark')} aria-label={`Switch to ${app.theme === 'dark' ? 'light' : 'dark'} theme`} data-testid="theme-toggle">{app.theme === 'dark' ? '☀' : '☾'}</button>
