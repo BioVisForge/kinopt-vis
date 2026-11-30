@@ -1,5 +1,6 @@
 import type { Component } from 'svelte'
 import type { LoadedBundle } from '../model/bundle'
+import type { TikzPreset } from '../tikz/options'
 
 /** Adapted from phoskintime-vis src/lib/panels/types.ts (see NOTICE). */
 export interface Requirement {
@@ -41,6 +42,8 @@ export interface PanelDef {
   source: PanelSource
   /** One or two sentences: what the panel shows and how it is computed. */
   description: string
+  /** Tuned defaults of the TikZ export (docs: TikZ export). */
+  tikz: TikzPreset
   component: Component<PanelProps>
 }
 

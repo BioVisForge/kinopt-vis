@@ -3,6 +3,30 @@
 All notable changes to kinopt-vis. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- TikZ / PGFPlots export laid out per plot for a chosen target (journal single or double column, A4 portrait or
+  landscape, 16:9 slide, custom): orientation from the content, 8–11 pt base size with a fixed hierarchy and a 6 pt
+  floor, ticks reduced, rotated or abbreviated so labels do not overlap, shared legends, aligned multi-panel figures,
+  colour-bar placement, cell labels only when they fit ([#17](https://github.com/BioVisForge/kinopt-vis/issues/17)).
+- Export dialog: computed defaults, an override for each, a live preview; settings saved in the `.tex` file.
+- A preset per panel in the panel registry; documentation page `docs/tikz-export.md`.
+- CI compiles every exported figure with pdflatex and lualatex and checks fonts, page size and data coordinates.
+
+### Changed
+
+- The TikZ export no longer copies the on-screen geometry. Dense series are thinned instead of embedded as 600 dpi
+  screen images; only heat maps of more than 3,000 cells use an image, built from the data.
+- Fréchet buckets are written in words ("worst 1 %") on screen and in exports; the CSV keeps KinOpt's identifiers.
+
+### Fixed
+
+- "Dominant kinase across starts" names each kinase once, in the legend, instead of in every cell
+  ([#16](https://github.com/BioVisForge/kinopt-vis/issues/16)).
+- TikZ export of heat maps with categorical cells (data availability, dominant kinase) wrote empty cells.
+
 ## [0.1.0] - 2026-11-30
 
 First release: an offline, single-file viewer for KinOpt run bundles (bundle schema 1.0, KinOpt 0.11.0).

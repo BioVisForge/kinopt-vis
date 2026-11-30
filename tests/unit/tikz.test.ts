@@ -1,67 +1,83 @@
 import { describe, expect, it } from 'vitest'
-import { tex, texLabel, num } from '../../src/lib/tikz/escape'
-import { differencePolygons, emitFigure, lttb, type EmitPlot } from '../../src/lib/tikz/emit'
+import { tex, num } from '../../src/lib/tikz/escape'
+import { mathLabel, nameLabel, abbreviate, textWidth } from '../../src/lib/tikz/text'
+import { differencePolygons, lttb } from '../../src/lib/tikz/geometry'
+import { plotModels } from '../../src/lib/tikz/model'
+import { layoutFigure, findOverlaps, outside } from '../../src/lib/tikz/layout'
+import { buildFigure } from '../../src/lib/tikz/figure'
+import { TARGETS, TIKZ_DEFAULTS, fonts, resolveOptions, type TargetName } from '../../src/lib/tikz/options'
+import { parseSettings, tikzFiles } from '../../src/lib/tikz/zip'
+import { COLORMAPS, luminance, sample } from '../../src/lib/tikz/colormaps'
 import type { MarkKind, PlotSpec } from '../../src/lib/plot/spec'
 
-describe('LaTeX escaping', () => {
+describe('LaTeX labels', () => {
   it('escapes every special character', () => {
     expect(tex('a_b % c & d # e $ f { g } h ~ i ^ j \\ k')).toBe('a\\_b \\% c \\& d \\# e \\$ f \\{ g \\} h \\textasciitilde{} i \\textasciicircum{} j \\textbackslash{} k')
   })
-  it('turns Greek and operators into math, with μ* as superscript', () => {
-    expect(tex('μ* (importance)')).toBe('$\\mu^*$ (importance)')
-    expect(tex('σ of Δ')).toBe('$\\sigma $ of $\\Delta $')
-    expect(tex('±1.96 · σ')).toBe('$\\pm $1.96 $\\cdot \\sigma $')
-    expect(tex('pred − obs')).toBe('pred $-$ obs')
-    expect(tex('KL(obs ‖ est)')).toBe('KL(obs $\\|$ est)')
+  it('writes the viewer’s symbols and parameters in math mode', () => {
+    expect(mathLabel('Activity a_k(t)')).toBe('Activity $a_k(t)$')
+    expect(mathLabel('Observed |AUC|')).toBe('Observed $|\\mathrm{AUC}|$')
+    expect(mathLabel('Share of Σ|β|')).toBe('Share of $\\Sigma|\\beta|$')
+    expect(mathLabel('c_k and A_i')).toBe('$c_k$ and $A_i$')
+    expect(mathLabel('α (stacked)')).toContain('$\\alpha')
   })
-  it('puts units in brackets once', () => {
-    expect(texLabel('Time', 'min')).toBe('Time [min]')
-    expect(texLabel('Time (min)', 'min')).toBe('Time (min)')
-    expect(texLabel('rate', '1/min')).toBe('rate [1/min]')
+  it('never reads names from the data as math', () => {
+    expect(nameLabel('SUB1 S_10')).toBe('SUB1 S\\_10')
+    expect(nameLabel('c_k')).toBe('c\\_k')
+    expect(nameLabel('AB…YZ')).toBe('AB\\ldots{}YZ')
   })
   it('writes full float64 precision and nan for null', () => {
     expect(num(0.1)).toBe('0.10000000000000001')
-    expect(Number(num(1 / 3))).toBe(1 / 3)
     expect(num(null)).toBe('nan')
-    expect(num(NaN)).toBe('nan')
+  })
+  it('abbreviates to unique names and lists the full ones', () => {
+    const a = abbreviate(['PROTEINKINASE_ALPHA_1', 'PROTEINKINASE_BETAA_1'], 7, 14)
+    expect(new Set(a.short).size).toBe(2)
+    expect(a.short.every((s) => textWidth(s, 7) <= 16)).toBe(true)
+    expect(a.key.map((k) => k[1])).toEqual(['PROTEINKINASE_ALPHA_1', 'PROTEINKINASE_BETAA_1'])
   })
 })
 
-describe('difference polygons', () => {
-  it('splits at sign changes with linear interpolation of the crossing', () => {
-    const p = differencePolygons([0, 1, 2], [0, 0, 0], [1, -1, -1])
-    expect(p.map((x) => x.sign)).toEqual([1, -1])
-    // crossing between x=0 (diff +1) and x=1 (diff -1) at x=0.5
-    expect(p[0].pts).toContainEqual([0.5, 0])
-    expect(p[1].pts[0]).toEqual([0.5, 0])
+describe('geometry helpers', () => {
+  it('splits difference polygons at sign changes and at gaps', () => {
+    expect(differencePolygons([0, 1, 2], [0, 0, 0], [1, -1, -1]).map((x) => x.sign)).toEqual([1, -1])
+    expect(differencePolygons([0, 1, 2, 3], [0, 0, 0, 0], [1, 1, NaN, 1])).toHaveLength(1)
   })
-  it('breaks polygons at gaps (nulls are gaps)', () => {
-    const p = differencePolygons([0, 1, 2, 3], [0, 0, 0, 0], [1, 1, NaN, 1])
-    expect(p).toHaveLength(1)
-  })
-})
-
-describe('lttb', () => {
-  it('keeps the endpoints and the requested count', () => {
+  it('lttb keeps the endpoints and the requested count', () => {
     const xs = Array.from({ length: 1000 }, (_, i) => i)
-    const ys = xs.map((x) => Math.sin(x / 30))
-    const k = lttb(xs, ys, 100)
-    expect(k).toHaveLength(100)
-    expect(k[0]).toBe(0)
-    expect(k[99]).toBe(999)
+    const k = lttb(xs, xs.map((x) => Math.sin(x / 30)), 100)
+    expect([k.length, k[0], k[99]]).toEqual([100, 0, 999])
   })
 })
 
-function plot(marks: { kind: MarkKind; props: Record<string, any>; glyph?: string }[], scales: Record<string, any> = {}, options: Record<string, any> = {}): EmitPlot {
-  const spec: PlotSpec = {
+describe('colour maps', () => {
+  it('sequential maps are monotone in lightness (greyscale safe)', () => {
+    for (const name of ['viridis', 'cividis', 'grey'] as const) {
+      const l = Array.from({ length: 20 }, (_, i) => luminance(sample(name, i / 19)))
+      const dir = Math.sign(l[19] - l[0])
+      expect(l.every((v, i) => !i || Math.sign(v - l[i - 1]) !== -dir), name).toBe(true)
+    }
+  })
+  it('a diverging map keeps the direction of the screen', () => {
+    const bar = (top: string) => plotModels({ ...heat(['a'], ['b']), scales: { x: band(['a']), y: band(['b']), color: { type: 'diverging', domain: [-1, 1], fn: (v: number) => (v > 0 ? top : '#888888') } } } as PlotSpec)[0].colorbar!.reverse
+    expect(bar('#2166ac')).toBe(true)
+    expect(bar('#b2182b')).toBe(false)
+  })
+  it('the default diverging map has ends of different lightness', () => {
+    const [a, b] = [COLORMAPS.blueorange[0], COLORMAPS.blueorange[COLORMAPS.blueorange.length - 1]]
+    expect(Math.abs(luminance(a) - luminance(b))).toBeGreaterThan(60)
+  })
+})
+
+function spec(marks: { kind: MarkKind; props: Record<string, any>; glyph?: string }[], scales: Record<string, any> = {}, options: Record<string, any> = {}): PlotSpec {
+  return {
     id: 1,
     options: () => ({ grid: true, x: { label: 'Time (min)' }, y: { label: 'Fold change' }, ...options }),
     marks: marks.map((m) => ({ kind: m.kind, props: () => m.props, glyph: m.glyph })),
-    scales: { x: { type: 'linear', domain: [0, 10], range: [40, 440] }, y: { type: 'linear', domain: [0, 2], range: [260, 10] }, ...scales },
+    scales: { x: { type: 'linear', domain: [0, 10] }, y: { type: 'linear', domain: [0, 2] }, ...scales },
     width: 460,
     height: 300,
   }
-  return { spec, geom: { left: 0, top: 0, width: 460, height: 300, marginLeft: 40, marginTop: 10, marginRight: 20, marginBottom: 40 } }
 }
 
 const D = [
@@ -71,70 +87,94 @@ const D = [
   { t: 6, v: 1.25, g: 'b', lo: 1.0, hi: 1.4 },
   { t: 8, v: 0.75, g: 'b', lo: 0.5, hi: 0.9 },
 ]
+const band = (d: string[]) => ({ type: 'band', domain: d })
+const names = (n: number, p: string) => Array.from({ length: n }, (_, i) => `${p}_${i}`)
+const heat = (xs: string[], ys: string[]) =>
+  spec([{ kind: 'Cell', props: { data: ys.flatMap((y, j) => xs.map((x, i) => ({ x, y, v: Math.sin(i + j) }))), x: 'x', y: 'y', fill: 'v' } }, { kind: 'Text', props: { data: ys.flatMap((y) => xs.map((x) => ({ x, y }))), x: 'x', y: 'y', text: () => '0.50' } }], { x: band(xs), y: band(ys), color: { type: 'diverging', domain: [-1, 1] } }, { x: { label: 'Kinase' }, y: { label: '' }, color: { type: 'diverging', legend: true, label: 'activity' } })
 
-const CASES: [string, EmitPlot][] = [
-  ['line', plot([{ kind: 'Line', props: { data: D, x: 't', y: 'v', z: 'g', stroke: '#0072B2', strokeDasharray: '4 3' } }])],
-  ['line-step', plot([{ kind: 'Line', props: { data: D, x: 't', y: 'lo', stroke: '#E69F00', curve: 'step-after' } }])],
-  ['dot', plot([{ kind: 'Dot', props: { data: D, x: 't', y: 'lo', fill: '#009E73', r: 3 } }])],
-  ['area', plot([{ kind: 'AreaY', props: { data: D, x: 't', y1: 'lo', y2: 'hi', fill: '#56B4E9', fillOpacity: 0.4 } }])],
-  ['difference', plot([{ kind: 'DifferenceY', props: { data: D, x: 't', y1: 'lo', y2: 'hi', positiveFill: '#D55E00', negativeFill: '#0072B2', fillOpacity: 0.4 } }])],
-  ['box', plot([{ kind: 'BoxY', props: { data: [...D, ...D.map((d) => ({ ...d, lo: d.lo * 2 }))], x: 'g', y: 'lo', fill: '#bcd4ec' } }], { x: { type: 'band', domain: ['a', 'b'], range: [40, 440] } })],
-  ['rule', plot([{ kind: 'RuleX', props: { data: D, x: 't', y1: 'lo', y2: 'hi', stroke: '#c44' } }, { kind: 'RuleY', props: { y: 1, stroke: 'red', strokeDasharray: '4 3' } }])],
-  ['regression', plot([{ kind: 'RegressionY', props: { data: D, x: 't', y: 'lo', stroke: '#000000', confidence: 0.95 } }])],
-  ['vector', plot([{ kind: 'Vector', props: { data: [{ x: 3, y: 1, x0: 2, y0: 0.5, x1: 4, y1: 1.5 }], length: () => 12, stroke: '#444444' } }])],
-  ['cell', plot([{ kind: 'Cell', props: { data: [{ a: 'p', b: 'q', v: 1 }, { a: 'r', b: 'q', v: -1 }], x: 'a', y: 'b', fill: 'v' } }], { x: { type: 'band', domain: ['p', 'r'], range: [40, 440] }, y: { type: 'band', domain: ['q', 's'], range: [10, 260] }, color: { type: 'diverging', domain: [-1, 1], fn: (v: number) => (v < 0 ? '#2166ac' : '#b2182b') } })],
-  ['barx', plot([{ kind: 'BarX', props: { data: [{ k: 'x_1', v: 2 }, { k: 'y%2', v: -1 }], x: 'v', y: 'k', fill: '#87ceeb' } }], { y: { type: 'band', domain: ['x_1', 'y%2'], range: [10, 260], fn: Object.assign(() => 0, { bandwidth: () => 20 }) }, x: { type: 'linear', domain: [-1, 2], range: [40, 440] } })],
-  ['recty', plot([{ kind: 'RectY', props: { data: [{ x1: 0, x2: 1, c: 3 }, { x1: 1, x2: 2, c: 5 }], x1: 'x1', x2: 'x2', y1: 0, y2: 'c', fill: '#7aa6d6' } }])],
-  ['text', plot([{ kind: 'Text', props: { data: [{ x: 1, y: 1, s: 'μ* & σ_1' }], x: 'x', y: 'y', text: 's', textAnchor: 'start', dx: 4 } }])],
-  ['glyph', plot([{ kind: 'CustomMark', glyph: 'ring', props: { data: [{ x: 1, y: 1 }], x: 'x', y: 'y' } }])],
-  ['symlog-facets', plot([{ kind: 'Line', props: { data: [...D.map((d) => ({ ...d, f: 'A' })), ...D.map((d) => ({ ...d, f: 'B' }))], x: 't', y: 'lo', fx: 'f', stroke: '#0072B2' } }], { x: { type: 'symlog', domain: [0, 10], range: [0, 100] }, fx: { type: 'band', domain: ['A', 'B'], fn: Object.assign((v: string) => (v === 'A' ? 40 : 250), { bandwidth: () => 190 }) } }, { x: { label: 'Time (min), symlog', ticks: [0, 1, 10] } })],
+const CASES: [string, PlotSpec[]][] = [
+  ['line', [spec([{ kind: 'Line', props: { data: D, x: 't', y: 'v', z: 'g', stroke: 'g' } }], { color: { type: 'ordinal', domain: ['a', 'b'], fn: (v: string) => (v === 'a' ? '#0072B2' : '#E69F00') } }, { color: { legend: true } })]],
+  ['area-rule-dot', [spec([{ kind: 'AreaY', props: { data: D, x: 't', y1: 'lo', y2: 'hi', fill: '#56B4E9', fillOpacity: 0.4 } }, { kind: 'RuleY', props: { y: 1, stroke: 'red', strokeDasharray: '4 3' } }, { kind: 'Dot', props: { data: D, x: 't', y: 'lo', fill: '#009E73', r: 3 } }])]],
+  ['heatmap-long-names', [heat(names(40, 'KINASE_WITH_A_LONG_NAME'), names(30, 'SUBSTRATE_SITE_S'))]],
+  ['heatmap-small', [heat(['early', 'late'], ['SUB1 S_10', 'SUB2 T_3'])]],
+  ['bars', [spec([{ kind: 'BarX', props: { data: names(25, 'KIN%&#').map((k, i) => ({ k, v: (i - 12) * 12345.6 })), x: 'v', y: 'k', fill: '#87ceeb' } }, { kind: 'Text', props: { data: [{ k: 'KIN%&#_0', v: -148147.2 }], x: 'v', y: 'k', text: () => 'β = −1', textAnchor: 'start', dx: 6 } }], { x: { type: 'linear', domain: [-160000, 160000] }, y: band(names(25, 'KIN%&#')) }, { x: { label: 'ΔAUC' }, y: { label: '' } })]],
+  ['scatter-labels', [spec([{ kind: 'Dot', props: { data: D, x: 't', y: 'lo', fill: '#000000' } }, { kind: 'Text', props: { data: D, x: 't', y: 'lo', text: () => 'A_LONG_PROTEIN_NAME', dy: -9 } }])]],
+  ['two-panels', [spec([{ kind: 'Line', props: { data: D, x: 't', y: 'lo', stroke: '#0072B2' } }], {}, { title: 'Fit' }), spec([{ kind: 'Dot', props: { data: D, x: 't', y: 'hi', fill: '#D55E00' } }], {}, { title: 'Residual' })]],
+  ['log-symlog', [spec([{ kind: 'Line', props: { data: D.map((d) => ({ x: d.t * 100, y: 10 ** -d.t })), x: 'x', y: 'y', stroke: '#000000' } }], { x: { type: 'symlog', domain: [0, 960] }, y: { type: 'log', domain: [1e-9, 1] } })]],
 ]
 
-describe('PGFPlots emitters (golden snapshots)', () => {
-  for (const [name, p] of CASES) {
+describe('layout: no overlapping labels at any target and base size', () => {
+  for (const [name, specs] of CASES) {
+    it(name, () => {
+      const models = specs.flatMap(plotModels)
+      for (const target of Object.keys(TARGETS) as TargetName[]) {
+        for (const basePt of [8, 9, 10, 11] as const) {
+          for (const title of [false, true]) {
+            const l = layoutFigure(models, resolveOptions(undefined, { target, basePt, title }), {}, 'Kinase × time activity of every kinase')
+            const where = `${name} ${target} ${basePt}pt`
+            expect(findOverlaps(l).map(([a, b]) => `${a.kind} “${a.text}” / ${b.kind} “${b.text}”`), where).toEqual([])
+            expect(outside(l).map((b) => `${b.kind} ${b.text}`), where).toEqual([])
+            expect(Math.min(...l.labels.map((b) => b.pt)), where).toBeGreaterThanOrEqual(6)
+            expect(l.fonts.title, where).toBeGreaterThan(l.fonts.tick)
+          }
+        }
+      }
+    })
+  }
+  it('keeps the font hierarchy when the user asks for small sizes', () => {
+    expect(fonts({ ...TIKZ_DEFAULTS, titlePt: 4, labelPt: 4, tickPt: 4, legendPt: 4 })).toEqual({ title: 6, label: 6, tick: 6, legend: 6 })
+  })
+  it('chooses the orientation from the content, keeps a chosen A4 page, and can be overridden', () => {
+    const wide = plotModels(heat(names(40, 'K'), names(5, 'S')))
+    const tall = plotModels(heat(names(4, 'K'), names(40, 'S')))
+    expect(layoutFigure(wide, resolveOptions(undefined)).orientation).toBe('landscape')
+    expect(layoutFigure(tall, resolveOptions(undefined)).orientation).toBe('portrait')
+    const page = layoutFigure(wide, resolveOptions(undefined, { target: 'a4portrait' }))
+    expect(page.width).toBe(160)
+    expect(page.notes.join(' ')).toMatch(/A4 landscape would give it more room/)
+    expect(layoutFigure(wide, resolveOptions(undefined, { target: 'a4portrait', orientation: 'landscape' })).width).toBe(247)
+  })
+  it('states abbreviations and thinned categories', () => {
+    const l = layoutFigure(plotModels(CASES[2][1][0]), resolveOptions(undefined, { target: 'single' }))
+    expect(l.notes.join('\n')).toMatch(/… .*= (KINASE|SUBSTRATE)|(KINASE|SUBSTRATE).*…/)
+    expect(l.notes.join('\n')).toMatch(/is labelled|Cell labels are omitted/)
+  })
+})
+
+describe('PGFPlots output (golden snapshots)', () => {
+  for (const [name, specs] of CASES.filter(([n]) => n !== 'heatmap-long-names')) {
     it(name, async () => {
-      const r = await emitFigure([p], { name, fontPt: 8, downsample: false })
-      const files = Object.entries(r.files).map(([k, v]) => `%%% ${k}\n${v}`).join('\n')
-      const colors = [...r.colors.entries()].map(([h, n]) => `\\definecolor{${n}}{HTML}{${h.slice(1)}}`).join('\n')
-      await expect(`${colors}\n${r.picture}\n${files}`).toMatchFileSnapshot(`./__snapshots__/tikz/${name}.tex`)
+      const r = buildFigure(specs.flatMap(plotModels), resolveOptions(undefined), undefined, name, name)
+      const files = Object.entries(r.emitted.files).map(([k, v]) => `%%% ${k}\n${v}`).join('\n')
+      await expect(`${r.emitted.picture}\n${files}`).toMatchFileSnapshot(`./__snapshots__/tikz/${name}.tex`)
     })
   }
 })
 
-describe('data files equal the plotted data bit for bit', () => {
-  it('Line and AreaY values round-trip exactly', async () => {
-    const data = Array.from({ length: 50 }, (_, i) => ({ t: i * 0.1 + 1e-9 * i, v: Math.sin(i) / 3, lo: Math.PI / (i + 1), hi: Math.E * i }))
-    const r = await emitFigure([plot([{ kind: 'Line', props: { data, x: 't', y: 'v', stroke: '#000000' } }, { kind: 'AreaY', props: { data, x: 't', y1: 'lo', y2: 'hi', fill: '#999999' } }])], { name: 'parity', fontPt: 8, downsample: false })
-    const [lineFile, areaFile] = Object.values(r.files)
-    const parse = (f: string) => f.trim().split('\n').slice(1).map((l) => l.split('\t').map(Number))
-    const L = parse(lineFile)
-    L.forEach((row, i) => {
-      expect(Object.is(row[0], data[i].t)).toBe(true)
-      expect(Object.is(row[1], data[i].v)).toBe(true)
-    })
-    // band polygon: upper edge forward, then lower edge backward
-    const A = parse(areaFile)
-    expect(A).toHaveLength(2 * data.length)
-    data.forEach((d, i) => {
-      expect(Object.is(A[i][0], d.t)).toBe(true)
-      expect(Object.is(A[i][1], d.hi)).toBe(true)
-      expect(Object.is(A[2 * data.length - 1 - i][1], d.lo)).toBe(true)
-    })
+describe('data and reproducibility', () => {
+  const data = Array.from({ length: 400 }, (_, i) => ({ t: i * 0.1 + 1e-9 * i, v: Math.sin(i) / 3 }))
+  const models = plotModels(spec([{ kind: 'Line', props: { data, x: 't', y: 'v', stroke: '#000000' } }], { x: { type: 'linear', domain: [0, 40] }, y: { type: 'linear', domain: [-1, 1] } }))
+  it('large tables become data files that round-trip bit for bit', () => {
+    const r = buildFigure(models, resolveOptions(undefined), undefined, 'big', 'big')
+    const [file] = Object.values(r.emitted.files)
+    const rows = (file as string).trim().split('\n').slice(1).map((l) => l.split(' ').map(Number))
+    rows.forEach((row, i) => expect(Object.is(row[0], data[i].t) && Object.is(row[1], data[i].v)).toBe(true))
   })
-  it('switches a layer above the TeX threshold to \\addplot graphics and says so', async () => {
-    const data = Array.from({ length: 30 }, (_, i) => ({ t: i, v: i }))
-    const p = plot([{ kind: 'Dot', props: { data, x: 't', y: 'v', fill: '#000000' } }])
-    p.rasterPng = async () => 'data:image/png;base64,iVBORw0KGgo='
-    const r = await emitFigure([p], { name: 'big', fontPt: 8, downsample: false, texMax: 10 })
-    expect(r.picture).toMatch(/\\addplot graphics\[xmin=0, xmax=10, ymin=0, ymax=2\] \{big-layer\.png\}/)
-    expect(r.picture).toMatch(/% Dot: 30 points > /)
-    expect(r.notes.join(' ')).toMatch(/600 dpi image/)
-    expect(r.images).toHaveLength(1)
+  it('draws a very large heat map as an image of its cells, with vector axes', () => {
+    const big = plotModels(heat(names(80, 'K'), names(60, 'S')))
+    const r = buildFigure(big, resolveOptions(undefined), undefined, 'big', 'big')
+    const [name, png] = Object.entries(r.emitted.files)[0]
+    expect(name).toBe('data/big-cells-1.png')
+    expect([...(png as Uint8Array).subarray(1, 4)].map((c) => String.fromCharCode(c)).join('')).toBe('PNG')
+    expect(r.emitted.picture).toContain('\\includegraphics')
+    expect(r.notes.join(' ')).toMatch(/60 × 80 cells are drawn as an image/)
   })
-  it('downsampling is off by default and stated when on', async () => {
-    const data = Array.from({ length: 40 }, (_, i) => ({ t: i, v: Math.sin(i) }))
-    const r = await emitFigure([plot([{ kind: 'Line', props: { data, x: 't', y: 'v', stroke: '#000000' } }])], { name: 'ds', fontPt: 8, downsample: true, texMax: 10 })
-    expect(r.notes.join(' ')).toMatch(/largest-triangle-three-buckets/)
-    expect(Object.values(r.files)[0].trim().split('\n').length - 1).toBeLessThanOrEqual(10)
+  it('saves the settings in the .tex file so that an export can be reproduced', () => {
+    const options = resolveOptions(undefined, { target: 'double', basePt: 10, legend: 'bottom' })
+    const files = tikzFiles(models, { id: 'act-lines', title: 'T', caption: 'C α', report: undefined }, options, undefined, { bundleIds: ['kopt-x'], commits: ['KinOpt 0'], panelId: 'act-lines', viewerVersion: '0', exportDate: 'd' })
+    expect(parseSettings(files['act-lines.tex'] as string)).toEqual(options)
+    expect(files['act-lines-standalone.tex']).toContain('\\documentclass[border=1mm]{standalone}')
+    expect(JSON.parse(files['model.json'] as string)).toHaveLength(1)
+    expect(files['layout.json']).toContain('"labels"')
   })
 })

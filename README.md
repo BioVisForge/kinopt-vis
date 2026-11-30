@@ -30,6 +30,8 @@ KinOpt run  ──▶  run bundle (<run>.kinopt/ or <run>.kinopt.zip)  ──▶
 - The KinOpt model recomputed in the browser, parity-tested against KinOpt 0.11.0: what-if knockouts and edits, the
   control DAG for any protein.
 - Run comparison, exports (PNG, SVG, PDF, CSV, TikZ) with provenance, themes, command palette, keyboard access.
+- LaTeX-ready [TikZ / PGFPlots export](docs/tikz-export.md) of every plot panel, laid out for the journal column,
+  page or slide you choose.
 
 Design: [docs/design/MAPPING.md](docs/design/MAPPING.md). The contract is vendored from KinOpt's `v0.11.0` release tag.
 

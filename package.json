@@ -25,7 +25,9 @@
     "pretest": "node scripts/build-validators.mjs",
     "precheck": "node scripts/build-validators.mjs",
     "pretest:e2e": "node scripts/build-validators.mjs",
-    "pretest:parity": "node scripts/build-validators.mjs"
+    "pretest:parity": "node scripts/build-validators.mjs",
+    "pretest:tikz": "node scripts/build-validators.mjs",
+    "test:tikz": "vitest run --config vitest.tikz.config.ts && node scripts/check-tikz.mjs"
   },
   "dependencies": {
     "ajv": "8.20.0",

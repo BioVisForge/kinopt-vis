@@ -5,6 +5,7 @@ import { drawsPending, drawsSettled } from '../plot/fast/frames'
 import { renderQueueIdle } from '../ui/renderQueue'
 import type { ExportSettings } from './settings'
 import type { PanelReport } from '../panels/types'
+import type { TikzPreset } from '../tikz/options'
 
 export interface ExportTarget {
   id: string
@@ -26,6 +27,8 @@ export interface ExportTarget {
   /** CSV rows (the plotted data) and column units */
   report?: PanelReport
   units?: Record<string, string>
+  /** the panel's TikZ defaults (registry) */
+  tikz?: TikzPreset
 }
 
 export interface Rendered {

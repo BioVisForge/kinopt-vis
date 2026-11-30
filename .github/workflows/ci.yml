@@ -66,6 +66,33 @@ jobs:
         if: failure()
         with: { name: playwright-results, path: test-results }
 
+  tikz:
+    name: TikZ export compiles (pdflatex + lualatex)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .nvmrc, cache: npm }
+      # TeX Live is a tool of this check only, not a dependency of the viewer
+      - name: Install TeX Live
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-pictures texlive-luatex texlive-fonts-recommended lmodern
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build:single
+      - name: Export every panel of the test bundles through the app
+        run: npx playwright test tests/e2e/tikz.spec.ts --project=chromium
+      - name: No overlapping labels at any target; compile and check every PDF
+        run: npm run test:tikz
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: tikz-failures
+          path: |
+            test-results/tikz-matrix/**/*.log
+            test-results/tikz-matrix/**/*.tex
+
   fixtures:
     name: Fixtures match pinned KinOpt
     runs-on: ubuntu-latest

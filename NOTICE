@@ -99,8 +99,11 @@ Files (same path in both repositories):
   copied   src/lib/sources/memory.ts
   adapted  src/lib/sources/types.ts
   adapted  src/lib/sources/zip.ts
-  renamed  src/lib/tikz/emit.ts
-  copied   src/lib/tikz/escape.ts
+  adapted  src/lib/tikz/color.ts (from emit.ts)
+  adapted  src/lib/tikz/emit.ts
+  adapted  src/lib/tikz/escape.ts
+  adapted  src/lib/tikz/geometry.ts (from emit.ts)
+  adapted  src/lib/tikz/model.ts (mark handling from emit.ts)
   adapted  src/lib/tikz/zip.ts
   copied   src/lib/transforms/box.ts
   copied   src/lib/transforms/compare.ts
@@ -150,22 +153,7 @@ Files (same path in both repositories):
   copied   tests/unit/quantiles.test.ts
   adapted  tests/unit/registry.test.ts
   copied   tests/unit/sha256.test.ts
-  copied   tests/unit/__snapshots__/tikz/area.tex
-  renamed  tests/unit/__snapshots__/tikz/barx.tex
-  renamed  tests/unit/__snapshots__/tikz/box.tex
-  renamed  tests/unit/__snapshots__/tikz/cell.tex
-  copied   tests/unit/__snapshots__/tikz/difference.tex
-  copied   tests/unit/__snapshots__/tikz/dot.tex
-  renamed  tests/unit/__snapshots__/tikz/glyph.tex
-  copied   tests/unit/__snapshots__/tikz/line-step.tex
-  copied   tests/unit/__snapshots__/tikz/line.tex
-  renamed  tests/unit/__snapshots__/tikz/recty.tex
-  renamed  tests/unit/__snapshots__/tikz/regression.tex
-  renamed  tests/unit/__snapshots__/tikz/rule.tex
-  copied   tests/unit/__snapshots__/tikz/symlog-facets.tex
-  copied   tests/unit/__snapshots__/tikz/text.tex
-  renamed  tests/unit/__snapshots__/tikz/vector.tex
-  copied   tests/unit/tikz.test.ts
+  adapted  tests/unit/tikz.test.ts
   adapted  tests/unit/transforms.test.ts
   adapted  tsconfig.json
   adapted  vite.config.ts

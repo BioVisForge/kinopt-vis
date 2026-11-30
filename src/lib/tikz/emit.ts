@@ -1,751 +1,358 @@
 /**
- * PGFPlots emitter ("a matplot2tikz for this viewer"). Input: the figure spec captured from the
- * plot wrappers while a panel rendered (marks with their data and channel accessors, resolved
- * scales, plot geometry). Output: a tikzpicture with one axis (or groupplot) per Plot, data in
- * tab-separated files at full float64 precision, and \addplot graphics only for layers above the
- * TeX size threshold. No second plotting implementation: channel accessors are evaluated exactly
- * as the screen marks evaluate them.
+ * Plot models + layout → one tikzpicture. Axis boxes, labels, legend and colour bar are placed in mm
+ * from the layout, and the bounding box is the computed figure, so the paper shows exactly that layout.
  */
-import { confidenceInterval } from 'svelteplot/helpers/math.js'
-import type { MarkSpec, PlotSpec } from '../plot/spec'
-import { linregress } from '../transforms/stats'
-import { boxStats } from '../transforms/box'
-import { num, short, tex } from './escape'
+import type { AxisModel, Layer, PlotModel } from './model'
+import { fraction, markRadius, GAP, PAD, SWATCH, TICK, xPad, type FigureLayout, type PanelLayout } from './layout'
+import { barColor, luminance, sample } from './colormaps'
+import { mathLabel, nameLabel, lineHeight } from './text'
+import { num, short } from './escape'
+import { lttb } from './geometry'
+import { cellPng } from './raster'
+import { MIN_PT } from './options'
 import { okabeItoNames } from '../ui/palette'
 
-/** Per layer, above this many points the layer becomes \addplot graphics. Measured: LuaLaTeX
- * compiles 20,000 marks in one axis in ~12 s and 80,000 in ~44 s (docs/decisions/0003). */
-export const TEX_MAX_POINTS = 20_000
-/** pdfLaTeX's fixed main memory: 5,000 marks per picture compile, 8,000 fail (measured). */
-export const PDFLATEX_MAX_POINTS = 5_000
-/** layout px -> pt (exports lay out at 5.6 px/mm) */
-export const PX_TO_PT = 72 / 25.4 / 5.6
-const PX_TO_MM = 1 / 5.6
+/** Tables up to this many rows are written into the .tex file; larger ones become data/*.dat. */
+export const INLINE_ROWS = 150
+/** Points per figure that TeX draws comfortably with pdfLaTeX's fixed memory (measured: 5,000). */
+export const MAX_POINTS = 4000
+/** Heat maps with more cells than this become an image of the cells (TeX memory); axes and text stay vector. */
+export const MAX_CELLS = 3000
 
-export interface Geometry {
-  /** plot svg box relative to the figure (layout px) */
-  left: number
-  top: number
-  width: number
-  height: number
-  marginLeft: number
-  marginTop: number
-  marginRight: number
-  marginBottom: number
-}
-
-export interface EmitPlot {
-  spec: PlotSpec
-  geom: Geometry
-  /** raster layers present in this plot (canvas re-rendered at export dpi), already cropped to the axis box */
-  rasterPng?: (markIndex: number) => Promise<string | null>
-}
-
-export interface EmitOptions {
-  name: string
-  fontPt: number
-  downsample: boolean
-  texMax?: number
-}
-
-export interface EmitResult {
+export interface Emitted {
   picture: string
-  colors: Map<string, string>
-  files: Record<string, string>
-  images: { name: string; dataUrl: string }[]
+  files: Record<string, string | Uint8Array>
   notes: string[]
-  libraries: Set<string>
-  tikzLibraries: Set<string>
-  rasterised: string[]
-  /** data rows written (≈ points TeX has to draw) */
   points: number
-  pdflatexOk: boolean
 }
 
-type Acc = (d: any, i: number) => unknown
+const mm = (v: number) => `${Number(v.toFixed(3))}mm`
+const at = (x: number, y: number) => `(${mm(x)},${mm(-y)})`
+const font = (pt: number) => `\\fontsize{${pt}}{${(pt * 1.2).toFixed(1)}}\\selectfont`
+const PATTERNS = ['', 'north east lines', 'north west lines', 'horizontal lines', 'vertical lines', 'dots', 'grid', 'crosshatch dots']
 
-/** Channel accessor with SveltePlot semantics: field name, function, or constant. */
-export function accessor(v: unknown, data?: any[]): Acc | null {
-  if (v === undefined || v === null) return null
-  if (typeof v === 'function') return v as Acc
-  if (typeof v === 'string' && data && data.length && v in (data[0] ?? {})) return (d) => d[v]
-  if (typeof v === 'string' && data && data.length && typeof data[0] === 'object') return () => v // constant (e.g. a colour)
-  if (typeof v === 'string') return (d) => (d && typeof d === 'object' && v in d ? d[v] : v)
-  return () => v
-}
-
-const NAMED: Record<string, string> = {
-  black: '#000000', white: '#ffffff', red: '#ff0000', gray: '#808080', grey: '#808080', skyblue: '#87ceeb', orange: '#ffa500', green: '#008000', coral: '#ff7f50', lightcoral: '#f08080', dodgerblue: '#1e90ff', lightblue: '#add8e6', blue: '#0000ff', purple: '#800080', none: 'none',
-}
-let ctx2d: CanvasRenderingContext2D | null = null
-let varScope: Element | null = null
-/** CSS variables (theme tokens) resolve against this element: the export root (print theme). */
-export function setVarScope(el: Element | null) {
-  varScope = el
-}
-export function cssToHex(c: string): string | null {
-  const v = /^var\((--[A-Za-z0-9-]+)\)$/.exec(c.trim())
-  if (v) {
-    const el = varScope ?? (typeof document !== 'undefined' ? document.documentElement : null)
-    const r = el ? getComputedStyle(el).getPropertyValue(v[1]).trim() : ''
-    return r ? cssToHex(r) : '#1b1f27'
-  }
-  const s = c.trim().toLowerCase()
-  if (s === 'none' || s === 'transparent') return null
-  if (/^#[0-9a-f]{6}$/.test(s)) return s
-  if (/^#[0-9a-f]{3}$/.test(s)) return '#' + [...s.slice(1)].map((x) => x + x).join('')
-  if (/^#[0-9a-f]{8}$/.test(s)) return s.slice(0, 7)
-  if (s in NAMED) return NAMED[s]
-  const m = /^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(s)
-  if (m) return '#' + [m[1], m[2], m[3]].map((x) => Number(x).toString(16).padStart(2, '0')).join('')
-  if (typeof document !== 'undefined') {
-    ctx2d ??= document.createElement('canvas').getContext('2d')
-    if (ctx2d) {
-      // an invalid colour leaves fillStyle unchanged: detect it with a sentinel
-      ctx2d.fillStyle = '#010203'
-      ctx2d.fillStyle = s
-      const r = String(ctx2d.fillStyle)
-      if (r === '#010203') return null
-      if (r.startsWith('#')) return r
-      return cssToHex(r)
-    }
-  }
-  return null
-}
-
-function isColor(v: unknown): v is string {
-  return typeof v === 'string' && (/^#[0-9a-fA-F]{3,8}$/.test(v) || /^rgba?\(/.test(v) || v.toLowerCase() in NAMED || v.startsWith('var(') || /^[a-z]+$/.test(v) && cssToHex(v) !== null && !/^\d/.test(v))
-}
-
-class Ctx {
+class Writer {
   colors = new Map<string, string>()
-  files: Record<string, string> = {}
-  images: { name: string; dataUrl: string }[] = []
+  files: Record<string, string | Uint8Array> = {}
   notes: string[] = []
-  libs = new Set<string>()
-  tlibs = new Set<string>()
-  rasterised: string[] = []
-  seq = 0
   points = 0
-  constructor(readonly opt: EmitOptions) {}
-  color(c: string | null | undefined, fallback = '#333333'): string {
-    const hex = (c && cssToHex(c)) || fallback
+  private seq = 0
+  image(png: Uint8Array): string {
+    const file = `data/${this.name}-cells-${++this.seq}.png`
+    this.files[file] = png
+    return `\\kovdatadir/${file}`
+  }
+  constructor(readonly name: string, readonly budget: number) {}
+  color(hex: string): string {
     const key = hex.toUpperCase()
     let n = this.colors.get(key)
     if (!n) {
-      n = okabeItoNames[key] ?? `kovc${this.colors.size + 1}`
+      n = okabeItoNames[key] ?? `kov${key.slice(1)}`
       this.colors.set(key, n)
     }
     return n
   }
-  file(prefix: string, header: string[], rows: unknown[][]): string {
-    const name = `data/${this.opt.name}-${prefix}-${++this.seq}.dat`
+  /** A pgfplots table argument: inline when small, else a data file. */
+  table(header: string[], rows: number[][]): string {
     this.points += rows.length
-    this.files[name] = header.join('\t') + '\n' + rows.map((r) => r.map(num).join('\t')).join('\n') + '\n'
-    return name
+    const body = header.join(' ') + '\n' + rows.map((r) => r.map(num).join(' ')).join('\n') + '\n'
+    if (rows.length <= INLINE_ROWS) return `{\n${body}}`
+    const file = `data/${this.name}-${++this.seq}.dat`
+    this.files[file] = body
+    return `{\\kovdatadir/${file}}`
   }
 }
 
-interface AxisScale {
-  kind: 'linear' | 'log' | 'symlog' | 'band'
-  domain: number[]
-  categories?: string[]
-  reverse?: boolean
-}
-
-function axisScale(spec: PlotSpec, key: 'x' | 'y'): AxisScale {
-  const s = spec.scales[key]
-  if (!s) return { kind: 'linear', domain: [0, 1] }
-  if (s.type === 'band' || s.type === 'point' || s.type === 'ordinal') {
-    const categories = (s.domain as unknown[]).map(String)
-    return { kind: 'band', domain: [-0.5, categories.length - 0.5], categories }
-  }
-  const d = (s.domain as unknown[]).map(Number)
-  const reverse = d[0] > d[d.length - 1]
-  const lo = Math.min(...d)
-  const hi = Math.max(...d)
-  const kind = s.type === 'log' ? 'log' : s.type === 'symlog' ? 'symlog' : 'linear'
-  return { kind, domain: [lo, hi], reverse }
-}
-
-function coord(sc: AxisScale, v: unknown): number {
-  if (sc.kind === 'band') return sc.categories!.indexOf(String(v))
-  if (v === null || v === undefined || v === '') return NaN
-  return Number(v)
-}
-
-function dash(v: unknown): string {
-  if (typeof v !== 'string' || v === 'none' || !v.trim()) return ''
-  const parts = v.trim().split(/[\s,]+/).map(Number)
+const dashStyle = (d: string | undefined) => {
+  if (!d) return ''
+  if (/^[a-z]/.test(d)) return d === 'solid' ? '' : d
+  const p = d.trim().split(/[\s,]+/).map(Number)
   const seg: string[] = []
-  for (let i = 0; i < parts.length; i += 2) seg.push(`on ${(parts[i] * PX_TO_PT).toFixed(2)}pt off ${((parts[i + 1] ?? parts[i]) * PX_TO_PT).toFixed(2)}pt`)
+  for (let i = 0; i < p.length; i += 2) seg.push(`on ${(p[i] * 0.5).toFixed(2)}pt off ${((p[i + 1] ?? p[i]) * 0.5).toFixed(2)}pt`)
   return `dash pattern=${seg.join(' ')}`
 }
+const lw = (px: number) => `line width=${(px * 0.4).toFixed(2)}pt`
+const opacity = (o: number, key = 'opacity') => (o < 1 ? `, ${key}=${o}` : '')
+const join = (xs: (string | false | undefined)[]) => xs.filter(Boolean).join(', ')
+const cs = (x: number, y: number) => `(axis cs:${short(x)},${short(y)})`
 
-const constNum = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
+/** One mark per print-resolution cell: coincident points are drawn once. */
+function distinct(pts: number[][], panel: PanelLayout, m: PlotModel, perMm: number): number[][] {
+  const seen = new Set<string>()
+  return pts.filter((p) => {
+    const k = `${Math.round(fraction(m.x, panel.x.domain, p[0]) * panel.box.w * perMm)}:${Math.round(fraction(m.y, panel.y.domain, p[1]) * panel.box.h * perMm)}`
+    return seen.has(k) ? false : (seen.add(k), true)
+  })
+}
 
-/** Largest-triangle-three-buckets downsampling (only when the user enables it). */
-export function lttb(xs: number[], ys: number[], n: number): number[] {
-  const L = xs.length
-  if (n >= L || n < 3) return xs.map((_, i) => i)
-  const out = [0]
-  const every = (L - 2) / (n - 2)
-  let a = 0
-  for (let i = 0; i < n - 2; i++) {
-    const s0 = Math.floor((i + 1) * every) + 1
-    const s1 = Math.min(Math.floor((i + 2) * every) + 1, L)
-    let ax = 0
-    let ay = 0
-    for (let j = s0; j < s1; j++) {
-      ax += xs[j]
-      ay += ys[j]
-    }
-    ax /= Math.max(1, s1 - s0)
-    ay /= Math.max(1, s1 - s0)
-    const r0 = Math.floor(i * every) + 1
-    const r1 = Math.floor((i + 1) * every) + 1
-    let best = r0
-    let bestA = -1
-    for (let j = r0; j < r1; j++) {
-      const area = Math.abs((xs[a] - ax) * (ys[j] - ys[a]) - (xs[a] - xs[j]) * (ay - ys[a]))
-      if (area > bestA) {
-        bestA = area
-        best = j
+function layerTex(l: Layer, m: PlotModel, p: PanelLayout, layout: FigureLayout, w: Writer, total: number): string[] {
+  const legend = (key: string | undefined) => (key === undefined ? undefined : layout.legend.items.find((e) => e.key === key))
+  /** greyscale: legend entries get their own colour map level */
+  const colorOf = (hex: string, key?: string) => {
+    const e = legend(key)
+    if (layout.colormap === 'grey' && e) return sample('grey', 0.3 + (0.7 * e.index) / Math.max(1, layout.legend.items.length - 1))
+    return hex
+  }
+  switch (l.type) {
+    case 'line': {
+      let pts = l.pts
+      if (total > w.budget && pts.length > 50) {
+        const keep = lttb(pts.map((q) => q[0]), pts.map((q) => q[1]), Math.max(50, Math.floor((pts.length * w.budget) / total)))
+        w.notes.push(`Lines are downsampled for TeX (largest-triangle-three-buckets, ${pts.length} → ${keep.length} points).`)
+        pts = keep.map((i) => pts[i])
       }
+      const e = legend(l.key)
+      const dash = l.dash ?? (e && layout.legend.items.length > 1 ? e.dash : undefined)
+      const step = l.step === 'step-after' ? 'const plot mark left' : l.step === 'step-before' ? 'const plot mark right' : l.step ? 'const plot mark mid' : ''
+      return [`\\addplot[${join(['no markers', `color=${w.color(colorOf(l.color, l.key))}`, lw(l.width), dashStyle(dash), step, l.opacity < 1 && `draw opacity=${l.opacity}`])}] table ${w.table(['x', 'y'], pts)};`]
     }
-    out.push(best)
-    a = best
+    case 'segments': {
+      let rows = l.rows
+      if (total > w.budget) {
+        // thin each polyline (NaN rows separate them); lines beyond the budget keep their end points
+        const runs: number[][][] = [[]]
+        for (const r of l.rows) {
+          if (r.every(Number.isFinite)) runs[runs.length - 1].push(r)
+          else if (runs[runs.length - 1].length) runs.push([])
+        }
+        const filled = runs.filter((r) => r.length)
+        const per = Math.max(2, Math.floor(w.budget / Math.max(1, filled.length)))
+        const step = Math.max(1, Math.ceil((filled.length * 2) / w.budget))
+        const kept = filled.filter((_, i) => i % step === 0)
+        rows = kept.flatMap((r) => [...(per < 3 ? [r[0], r[r.length - 1]] : lttb(r.map((q) => q[0]), r.map((q) => q[1]), per).map((i) => r[i])), [NaN, NaN]])
+        if (rows.length < l.rows.length) w.notes.push(`Lines are thinned for TeX (${filled.length} lines, ${kept.length} drawn); all values are in the data files.`)
+      }
+      return [`\\addplot[${join(['no markers', `color=${w.color(l.color)}`, lw(l.width), dashStyle(l.dash), l.opacity < 1 && `draw opacity=${l.opacity}`])}] table ${w.table(['x', 'y'], rows)};`]
+    }
+    case 'marks': {
+      let pts = l.pts.filter((q) => q.every(Number.isFinite))
+      if (total > w.budget) {
+        const before = pts.length
+        for (let perMm = 3; pts.length > w.budget && perMm > 0.2; perMm *= 0.75) pts = distinct(pts, p, m, perMm)
+        if (pts.length < before) w.notes.push(`Points that overlap in print are drawn once (${before} → ${pts.length}); all points are in the data files.`)
+      }
+      if (!pts.length) return []
+      const e = legend(l.key)
+      const mark = e && l.mark === '*' && layout.legend.items.length > 1 ? e.mark : l.mark
+      const col = w.color(colorOf(l.color, l.key))
+      const size = markRadius(l.size)
+      const filled = mark.endsWith('*')
+      const edge = l.edge ? w.color(l.edge) : col
+      return [`\\addplot[${join(['only marks', `mark=${mark}`, `mark size=${mm(size)}`, `mark options={solid, ${filled ? `fill=${col}, draw=${edge}` : `draw=${col}`}, line width=0.4pt${opacity(l.opacity)}}`])}] table ${w.table(['x', 'y'], pts)};`]
+    }
+    case 'area':
+      return [`\\addplot[fill=${w.color(l.color)}, draw=none${opacity(l.opacity, 'fill opacity')}] table ${w.table(['x', 'y'], l.pts)} -- cycle;`]
+    case 'bars':
+    case 'rects': {
+      const e = legend(l.key)
+      const rects: [number, number, number, number][] = l.type === 'rects' ? l.rects : l.pts.filter((q) => q.every(Number.isFinite)).map(([x, y]) => [0, y - l.barWidth / 2, x, y + l.barWidth / 2])
+      const col = w.color(colorOf(l.color, l.key))
+      const pattern = e && layout.legend.items.length > 1 ? PATTERNS[e.index % PATTERNS.length] : ''
+      w.points += rects.length
+      return rects.flatMap(([x1, y1, x2, y2]) => {
+        // a log axis cannot start at 0: bars start at the axis minimum
+        const a = m.x.kind === 'log' ? Math.max(x1, p.x.domain[0]) : x1
+        const path = `${cs(a, y1)} rectangle ${cs(x2, y2)}`
+        return [`\\fill[${col}] ${path};`, ...(pattern ? [`\\fill[pattern=${pattern}, pattern color=black!35] ${path};`] : [])]
+      })
+    }
+    case 'box': {
+      const s = l.stats
+      const x = l.position
+      w.points += s.outliers.length + 5
+      return [
+        `\\draw ${cs(x, s.whiskerLow)} -- ${cs(x, s.q1)} ${cs(x, s.q3)} -- ${cs(x, s.whiskerHigh)};`,
+        `\\filldraw[fill=${w.color(l.color)}] ${cs(x - 0.3, s.q1)} rectangle ${cs(x + 0.3, s.q3)};`,
+        `\\draw[line width=1pt] ${cs(x - 0.3, s.median)} -- ${cs(x + 0.3, s.median)};`,
+        ...s.outliers.map((o) => `\\fill ${cs(x, o)} circle[radius=0.4mm];`),
+      ]
+    }
+    case 'cells': {
+      const bar = m.colorbar
+      const hexOf = (c: (typeof l.cells)[number]) => {
+        if (c.key !== undefined) return colorOf(m.legend.find((e) => e.key === c.key)?.color ?? '#999999', c.key)
+        return Number.isFinite(c.value) && bar ? barColor(layout.colormap, bar, c.value) : null
+      }
+      const nx = m.x.categories?.length ?? 0
+      const ny = m.y.categories?.length ?? 0
+      if (l.cells.length > MAX_CELLS && nx && ny) {
+        const at = new Map(l.cells.map((c) => [c.y * nx + c.x, hexOf(c)]))
+        const file = w.image(cellPng(nx, ny, (x, y) => at.get(y * nx + x) ?? null))
+        w.notes.push(`The ${ny} × ${nx} cells are drawn as an image (too many for TeX); axes and labels are vector, values are in the data files.`)
+        return [`\\node[anchor=north west, inner sep=0pt] at (rel axis cs:0,1) {\\includegraphics[width=${mm(p.box.w)}, height=${mm(p.box.h)}, interpolate=false]{${file}}};`]
+      }
+      w.points += l.cells.length
+      return l.cells.flatMap((c) => {
+        const hex = hexOf(c)
+        if (!hex) return []
+        const e = legend(c.key)
+        const path = `${cs(c.x - 0.47, c.y - 0.47)} rectangle ${cs(c.x + 0.47, c.y + 0.47)}`
+        // categorical heat maps without cell labels get a pattern, so greyscale prints stay readable
+        const pattern = e && !layout.cellLabels && layout.legend.items.length > 1 ? PATTERNS[e.index % PATTERNS.length] : ''
+        return [`\\fill[${w.color(hex)}] ${path};`, ...(pattern ? [`\\fill[pattern=${pattern}, pattern color=black!35] ${path};`] : [])]
+      })
+    }
+    case 'arrows':
+      return l.arrows.map(([x, y, x1, y1]) => `\\draw[->, ${w.color(l.color)}] ${cs(x, y)} -- ${cs(x1, y1)};`)
+    case 'text':
+      return [] // placed by the layout
   }
-  out.push(L - 1)
-  return out
 }
 
-/** Positive / negative polygons between y1 and y2 (sign changes interpolated linearly, as on screen). */
-export function differencePolygons(xs: number[], y1: number[], y2: number[]): { sign: 1 | -1; pts: [number, number][] }[] {
-  const out: { sign: 1 | -1; pts: [number, number][] }[] = []
-  let cur: { sign: 1 | -1; top: [number, number][]; bot: [number, number][] } | null = null
-  const close = () => {
-    if (cur && cur.top.length > 1) out.push({ sign: cur.sign, pts: [...cur.top, ...cur.bot.reverse()] })
-    cur = null
-  }
-  for (let i = 0; i < xs.length; i++) {
-    const x = xs[i]
-    const a = y1[i]
-    const b = y2[i]
-    if (![x, a, b].every(Number.isFinite)) {
-      close()
-      continue
-    }
-    const s: 1 | -1 = b >= a ? 1 : -1
-    if (cur && cur.sign !== s) {
-      // interpolate the crossing between i-1 and i
-      const xp = xs[i - 1]
-      const dp = y2[i - 1] - y1[i - 1]
-      const dc = b - a
-      const t = dp / (dp - dc)
-      const xc = xp + t * (x - xp)
-      const yc = y1[i - 1] + t * (a - y1[i - 1])
-      cur.top.push([xc, yc])
-      cur.bot.push([xc, yc])
-      close()
-      cur = { sign: s, top: [[xc, yc]], bot: [[xc, yc]] }
-    }
-    cur ??= { sign: s, top: [], bot: [] }
-    cur.top.push([x, b])
-    cur.bot.push([x, a])
-  }
-  close()
-  return out
-}
-
-function facetValues(spec: PlotSpec, key: 'fx' | 'fy'): unknown[] | null {
-  const s = spec.scales[key]
-  if (!s || !s.domain?.length) return null
-  return s.domain as unknown[]
-}
-
-/** Emit every plot of a figure into one tikzpicture. */
-export async function emitFigure(plots: EmitPlot[], opt: EmitOptions): Promise<EmitResult> {
-  const c = new Ctx(opt)
-  const texMax = opt.texMax ?? TEX_MAX_POINTS
-  const body: string[] = []
-  for (const p of plots) body.push(await emitPlot(p, c, texMax))
-  const fs = opt.fontPt
-  const picture =
-    `\\begin{tikzpicture}[font=\\fontsize{${fs}}{${(fs * 1.2).toFixed(1)}}\\selectfont]\n` +
-    `\\pgfplotsset{every axis/.append style={font=\\fontsize{${fs}}{${(fs * 1.2).toFixed(1)}}\\selectfont, tick label style={font=\\fontsize{${(fs * 0.875).toFixed(2)}}{${(fs * 1.05).toFixed(1)}}\\selectfont, /pgf/number format/assume math mode=true}, legend style={font=\\fontsize{${(fs * 0.875).toFixed(2)}}{${(fs * 1.05).toFixed(1)}}\\selectfont}, clip mode=individual}}\n` +
-    body.join('\n') +
-    '\\end{tikzpicture}\n'
-  if (c.points > PDFLATEX_MAX_POINTS) c.notes.push(`${c.points.toLocaleString('en')} data points: compile with LuaLaTeX (pdfLaTeX's fixed memory handles about ${PDFLATEX_MAX_POINTS.toLocaleString('en')}).`)
-  return { picture, colors: c.colors, files: c.files, images: c.images, notes: c.notes, libraries: c.libs, tikzLibraries: c.tlibs, rasterised: c.rasterised, points: c.points, pdflatexOk: c.points <= PDFLATEX_MAX_POINTS }
-}
-
-async function emitPlot(p: EmitPlot, c: Ctx, texMax: number): Promise<string> {
-  const { spec, geom } = p
-  const o = spec.options()
-  const X = axisScale(spec, 'x')
-  const Y = axisScale(spec, 'y')
-  const fxv = facetValues(spec, 'fx')
-  const fyv = facetValues(spec, 'fy')
-  const nx = fxv?.length ?? 1
-  const ny = fyv?.length ?? 1
-  const innerW = geom.width - geom.marginLeft - geom.marginRight
-  const innerH = geom.height - geom.marginTop - geom.marginBottom
-  const fxs = spec.scales.fx?.fn as any
-  const fys = spec.scales.fy?.fn as any
-  const cellW = fxv && fxs?.bandwidth ? fxs.bandwidth() : innerW
-  const cellH = fyv && fys?.bandwidth ? fys.bandwidth() : innerH
-  const step = (fn: any, vals: unknown[] | null, size: number) => (vals && vals.length > 1 && fn ? fn(vals[1]) - fn(vals[0]) - size : 0)
-  const hsep = step(fxs, fxv, cellW)
-  const vsep = step(fys, fyv, cellH)
-
-  const axisOpts: string[] = ['scale only axis', `width=${(cellW * PX_TO_MM).toFixed(2)}mm`, `height=${(cellH * PX_TO_MM).toFixed(2)}mm`, 'unbounded coords=jump', 'axis line style={draw=black!60}', 'tick style={draw=black!60}', 'clip=true']
-  const optX = (o.x ?? {}) as Record<string, any>
-  const optY = (o.y ?? {}) as Record<string, any>
-  const lab = (k: 'x' | 'y', oo: Record<string, any>) => {
-    if (oo.label === false || oo.axis === false) return ''
-    const l = typeof oo.label === 'string' ? oo.label : (spec.scales[k]?.label ?? '')
-    return l ? `${k}label={${tex(l)}}` : ''
-  }
-  for (const [k, S, oo] of [['x', X, optX], ['y', Y, optY]] as const) {
-    if (oo.axis === false) axisOpts.push(`hide ${k} axis`)
-    const l = lab(k, oo)
-    if (l) axisOpts.push(l)
-    if (S.kind === 'band') {
-      axisOpts.push(`${k}min=-0.5`, `${k}max=${short(S.categories!.length - 0.5)}`, `${k}tick={${S.categories!.map((_, i) => i).join(',')}}`, `${k}ticklabels={${S.categories!.map((s) => `{${tex(s)}}`).join(',')}}`, `${k}tick style={draw=none}`)
-      if (k === 'x') axisOpts.push('x tick label style={rotate=0}')
-      if (k === 'y') axisOpts.push('y dir=reverse')
-      continue
-    }
-    const [lo, hi] = S.domain
-    if (S.kind === 'log') axisOpts.push(`${k}mode=log`)
-    if (S.kind === 'symlog') {
-      // d3 scaleSymlog with the plot's constant C: sign(x)·ln(1+|x|/C); evaluated with the PGF
-      // floating point unit (fixed-point TeX math overflows above 16383)
-      const C = Number(oo.constant ?? 1) || 1
-      const fpu = (expr: string) => `{\\begingroup\\pgfkeys{/pgf/fpu=true,/pgf/fpu/output format=fixed}\\pgfmathparse{${expr}}\\pgfmathsmuggle\\pgfmathresult\\endgroup}`
-      axisOpts.push(`${k} coord trafo/.code=${fpu(`sign(#1)*ln(1+abs(#1)/${C})`)}`, `${k} coord inv trafo/.code=${fpu(`sign(#1)*${C}*(exp(abs(#1))-1)`)}`)
-    }
-    axisOpts.push(`${k}min=${short(lo)}`, `${k}max=${short(hi)}`)
-    if (S.reverse) axisOpts.push(`${k} dir=reverse`)
-    const ticks = Array.isArray(oo.ticks) ? oo.ticks.map(Number).filter((t: number) => t >= lo && t <= hi) : null
-    if (ticks?.length) {
-      axisOpts.push(`${k}tick={${ticks.map(short).join(',')}}`)
-      if (typeof oo.tickFormat === 'function') axisOpts.push(`${k}ticklabels={${ticks.map((t: number, i: number) => `{${tex(String(oo.tickFormat(t, i, ticks)))}}`).join(',')}}`)
-      else if (S.kind === 'symlog') axisOpts.push(`${k}ticklabels={${ticks.map((t: number) => (t >= 1000 ? `${t / 1000}K` : short(t))).join(',')}}`)
-    } else if (S.kind === 'symlog') {
-      axisOpts.push(`${k}tick={0,1,10,100,1000}`, `${k}ticklabels={0,1,10,100,1K}`)
-    }
-    if (S.kind === 'linear') axisOpts.push(`scaled ${k} ticks=false`, `${k}ticklabel style={/pgf/number format/fixed, /pgf/number format/precision=3}`)
-  }
-  if (o.grid || optX.grid) axisOpts.push('xmajorgrids')
-  if (o.grid || optY.grid) axisOpts.push('ymajorgrids')
-  if (o.grid || optX.grid || optY.grid) axisOpts.push('grid style={draw=black!12}')
-  const colorOpt = (o.color ?? {}) as Record<string, any>
-  const cscale = spec.scales.color
-  const continuous = !!cscale && !['ordinal', 'categorical', 'band', 'point'].includes(cscale.type)
-  if (continuous && cscale) {
-    const name = `kovmap${++c.seq}`
-    const fn = cscale.fn as (v: number) => string
-    const d = (cscale.domain as number[]).map(Number)
-    const stops: string[] = []
-    for (let i = 0; i <= 10; i++) {
-      const t = d[0] + ((d[d.length - 1] - d[0]) * i) / 10
-      const h = cssToHex(String(fn(t))) ?? '#000000'
-      stops.push(`rgb255=(${parseInt(h.slice(1, 3), 16)},${parseInt(h.slice(3, 5), 16)},${parseInt(h.slice(5, 7), 16)})`)
-    }
-    axisOpts.push(`colormap={${name}}{${stops.join(' ')}}`, `point meta min=${short(Math.min(...d))}`, `point meta max=${short(Math.max(...d))}`)
-    if (colorOpt.legend) axisOpts.push(`colorbar`, `colorbar style={ylabel={${tex(colorOpt.label ?? '')}}, width=2mm}`)
-    c.libs.add('colormaps')
-  }
-  if (typeof o.title === 'string' && o.title) axisOpts.push(`title={${tex(o.title)}}`)
-  if (colorOpt.legend && !continuous) axisOpts.push('legend style={draw=none, fill=none, at={(0.5,1.02)}, anchor=south, legend columns=-1, /tikz/every even column/.append style={column sep=2mm}}', 'legend cell align=left')
-
-  const ox = (geom.left + geom.marginLeft) * PX_TO_MM
-  const oy = (geom.top + geom.marginTop) * PX_TO_MM
-  const cells: { fx: unknown; fy: unknown; title: string }[] = []
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) cells.push({ fx: fxv?.[i], fy: fyv?.[j], title: [fxv ? String(fxv[i]) : '', fyv ? String(fyv[j]) : ''].filter(Boolean).join(' · ') })
-  const legendSeen = new Set<string>()
-  const lines: string[] = []
-  if (cells.length > 1) {
-    c.libs.add('groupplots')
-    lines.push(`\\begin{scope}[shift={(${ox.toFixed(2)}mm,${(-oy).toFixed(2)}mm)}]`)
-    lines.push(`\\begin{groupplot}[group style={group size=${nx} by ${ny}, horizontal sep=${(hsep * PX_TO_MM).toFixed(2)}mm, vertical sep=${(vsep * PX_TO_MM).toFixed(2)}mm, xlabels at=edge bottom, ylabels at=edge left, yticklabels at=edge left}, ${axisOpts.join(', ')}, anchor=north west]`)
-    for (const cell of cells) {
-      lines.push(`\\nextgroupplot[title={${tex(cell.title)}}]`)
-      // facet titles already name the category: no per-cell legends
-      for (let mi = 0; mi < spec.marks.length; mi++) lines.push(...(await emitMark(spec.marks[mi], mi, p, c, X, Y, cell, legendSeen, texMax, false)))
-    }
-    lines.push('\\end{groupplot}')
-    lines.push('\\end{scope}')
-  } else {
-    lines.push(`\\begin{scope}[shift={(${ox.toFixed(2)}mm,${(-oy).toFixed(2)}mm)}]`)
-    lines.push(`\\begin{axis}[${axisOpts.join(', ')}, at={(0,0)}, anchor=north west]`)
-    for (let mi = 0; mi < spec.marks.length; mi++) lines.push(...(await emitMark(spec.marks[mi], mi, p, c, X, Y, { fx: undefined, fy: undefined }, legendSeen, texMax, !!colorOpt.legend)))
-    lines.push('\\end{axis}')
-    lines.push('\\end{scope}')
-  }
-  return lines.join('\n')
-}
-
-function inCell(props: Record<string, any>, data: any[], cell: { fx: unknown; fy: unknown }): any[] {
-  let out = data
-  const fx = accessor(props.fx, data)
-  const fy = accessor(props.fy, data)
-  if (cell.fx !== undefined && fx) out = out.filter((d, i) => String(fx(d, i)) === String(cell.fx))
-  if (cell.fy !== undefined && fy) out = out.filter((d, i) => String(fy(d, i)) === String(cell.fy))
-  if (typeof props.filter === 'function') out = out.filter(props.filter)
-  return out
-}
-
-function resolveColor(v: unknown, plot: PlotSpec): string | null {
-  if (v === null || v === undefined) return null
-  if (isColor(v)) return String(v)
-  const fn = plot.scales.color?.fn as ((x: unknown) => unknown) | undefined
-  if (fn) {
-    const r = fn(v)
-    if (typeof r === 'string') return r
+/** Fill colour under an annotation of a heat map, to choose black or white ink. */
+function under(m: PlotModel, layout: FigureLayout, x: number, y: number): string | null {
+  for (const l of m.layers) {
+    if (l.type !== 'cells') continue
+    const c = l.cells.find((c) => c.x === x && c.y === y)
+    if (!c) continue
+    if (c.key !== undefined) return m.legend.find((e) => e.key === c.key)?.color ?? null
+    const bar = m.colorbar
+    return bar && Number.isFinite(c.value) ? barColor(layout.colormap, bar, c.value) : null
   }
   return null
 }
 
-function styleOf(props: Record<string, any>, c: Ctx, colorHex: string | null, kind: 'line' | 'fill' | 'mark'): string[] {
-  const s: string[] = []
-  const col = c.color(colorHex)
-  if (kind === 'line') {
-    s.push(`color=${col}`, `line width=${(constNum(props.strokeWidth, 1.5) * PX_TO_PT).toFixed(2)}pt`)
-    const d = dash(props.strokeDasharray)
-    if (d) s.push(d)
-    const op = constNum(props.strokeOpacity, constNum(props.opacity, 1))
-    if (op < 1) s.push(`draw opacity=${op}`)
-    if (props.curve === 'step-after') s.push('const plot mark left')
-    else if (props.curve === 'step-before') s.push('const plot mark right')
-    else if (props.curve === 'step') s.push('const plot mark mid')
-  } else if (kind === 'fill') {
-    s.push(`fill=${col}`, 'draw=none')
-    const op = constNum(props.fillOpacity, constNum(props.opacity, 1))
-    if (op < 1) s.push(`fill opacity=${op}`)
+function axisOptions(k: 'x' | 'y', a: AxisModel, p: PanelLayout, grid: boolean): string[] {
+  const l = p[k]
+  const o = [`${k}min=${short(l.domain[0])}`, `${k}max=${short(l.domain[1])}`]
+  if (a.reverse) o.push(`${k} dir=reverse`)
+  if (a.kind === 'log') o.push(`${k}mode=log`, `log ticks with fixed point/.code={}`)
+  if (a.kind === 'symlog') {
+    const fpu = (expr: string) => `{\\begingroup\\pgfkeys{/pgf/fpu=true,/pgf/fpu/output format=fixed}\\pgfmathparse{${expr}}\\pgfmathsmuggle\\pgfmathresult\\endgroup}`
+    o.push(`${k} coord trafo/.code=${fpu(`sign(#1)*ln(1+abs(#1)/${a.constant})`)}`, `${k} coord inv trafo/.code=${fpu(`sign(#1)*${a.constant}*(exp(abs(#1))-1)`)}`)
   }
-  return s
+  if (!l.ticks.length) o.push(`${k}tick=\\empty`)
+  else {
+    const label = (t: (typeof l.ticks)[number]) => (a.categories ? t.lines.map(nameLabel).join('\\\\') : t.math ? t.text : mathLabel(t.text).replace(/^-/, '$-$'))
+    o.push(`${k}tick={${l.ticks.map((t) => short(t.value)).join(',')}}`, `${k}ticklabels={${l.ticks.map((t) => `{${label(t)}}`).join(',')}}`)
+  }
+  if (a.categories) o.push(`${k} tick style={draw=none}`)
+  else if (a.kind === 'linear') o.push(`scaled ${k} ticks=false`)
+  if (grid && !a.categories) o.push(`${k}majorgrids`)
+  return o
 }
 
-async function emitMark(m: MarkSpec, mi: number, p: EmitPlot, c: Ctx, X: AxisScale, Y: AxisScale, cell: { fx: unknown; fy: unknown }, legendSeen: Set<string>, texMax: number, legend: boolean): Promise<string[]> {
-  const props = m.props()
-  const out: string[] = []
-  const all: any[] = Array.isArray(props.data) ? props.data : []
-  const data = inCell(props, all, cell)
-  const ax = (k: string, fallback?: string) => accessor(props[k] ?? fallback, all)
-  const tag = `${m.kind.toLowerCase()}${mi}`
-  const legendEntry = (key: string | null) => {
-    if (!legend || key === null || legendSeen.has(key)) return 'forget plot'
-    legendSeen.add(key)
-    return ''
-  }
-  switch (m.kind) {
-    case 'Line': {
-      const x = ax('x')!
-      const y = ax('y')!
-      const z = ax('z') ?? null
-      const stroke = props.stroke
-      const sAcc = accessor(stroke, all)
-      const groups = new Map<string, any[]>()
-      data.forEach((d, i) => {
-        const k = z ? String(z(d, i)) : sAcc && !isColor(stroke) ? String(sAcc(d, i)) : '_'
-        ;(groups.get(k) ?? groups.set(k, []).get(k)!).push(d)
-      })
-      let total = 0
-      for (const g of groups.values()) total += g.length
-      if (total > texMax && !c.opt.downsample) return rasterLayer(m, mi, p, c, total)
-      for (const [k, g] of groups) {
-        const sv = sAcc ? sAcc(g[0], 0) : null
-        const colHex = resolveColor(sv ?? '#333333', p.spec)
-        let pts = g.map((d, i) => [coord(X, x(d, i)), coord(Y, y(d, i))])
-        if (props.sort == null) pts.sort((a, b) => a[0] - b[0])
-        if (total > texMax && c.opt.downsample) {
-          const keep = lttb(pts.map((q) => q[0]), pts.map((q) => q[1]), Math.max(3, Math.floor((g.length * texMax) / total)))
-          pts = keep.map((i) => pts[i])
-        }
-        const f = c.file(tag, ['x', 'y'], pts)
-        const key = sAcc && !isColor(stroke) && sv != null && !isColor(sv) ? String(sv) : null
-        const extra = legendEntry(key)
-        out.push(`\\addplot[no markers, ${styleOf(props, c, colHex, 'line').join(', ')}${extra ? ', ' + extra : ''}] table[x=x,y=y] {${f}};${!extra && key ? `\n\\addlegendentry{${tex(key)}}` : ''} % ${tex(k)}`)
-      }
-      if (total > texMax && c.opt.downsample) c.notes.push(`${m.kind} layer downsampled for TeX with largest-triangle-three-buckets (${total} → ≤ ${texMax} points).`)
-      return out
-    }
-    case 'Dot':
-    case 'CustomMark': {
-      const x = ax('x')!
-      const y = ax('y')!
-      if (data.length > texMax && !c.opt.downsample) return rasterLayer(m, mi, p, c, data.length)
-      const fillV = props.fill ?? (m.kind === 'CustomMark' ? '#d62728' : null)
-      const strokeV = props.stroke
-      const colAcc = accessor(fillV ?? strokeV ?? '#333333', all)!
-      const r = constNum(props.r, 3)
-      const glyph = m.glyph ?? (props.symbol === 'square' ? 'square*' : props.symbol === 'times' ? 'x' : fillV ? '*' : 'o')
-      const mark = m.kind === 'CustomMark' ? ({ ring: 'o', cross: 'x', triangle: 'triangle*' } as Record<string, string>)[m.glyph ?? ''] ?? 'o' : glyph
-      const cscale = p.spec.scales.color
-      const continuous = !!cscale && !['ordinal', 'categorical', 'band', 'point'].includes(cscale.type)
-      const vals = data.map((d, i) => colAcc(d, i))
-      if (continuous && vals.some((v) => typeof v === 'number')) {
-        const f = c.file(tag, ['x', 'y', 'meta'], data.map((d, i) => [coord(X, x(d, i)), coord(Y, y(d, i)), Number(vals[i])]))
-        out.push(`\\addplot[scatter, only marks, mark=${mark}, mark size=${(r * PX_TO_PT).toFixed(2)}pt, point meta=explicit, scatter/use mapped color={draw=black!60, fill=mapped color}, forget plot] table[x=x,y=y,meta=meta] {${f}};`)
-        return out
-      }
-      const groups = new Map<string, any[][]>()
-      data.forEach((d, i) => {
-        const v = vals[i]
-        const k = String(v)
-        ;(groups.get(k) ?? groups.set(k, []).get(k)!).push([coord(X, x(d, i)), coord(Y, y(d, i))])
-      })
-      const op = constNum(props.fillOpacity, constNum(props.opacity, 1))
-      for (const [k, pts] of groups) {
-        const colHex = resolveColor(k === 'undefined' ? '#333333' : k, p.spec)
-        const col = c.color(colHex)
-        const f = c.file(tag, ['x', 'y'], pts)
-        const key = !isColor(k) && k !== 'undefined' ? k : null
-        const extra = legendEntry(key)
-        const filled = mark.endsWith('*')
-        const edge = props.stroke && isColor(props.stroke) ? `, mark options={line width=${(constNum(props.strokeWidth, 1) * PX_TO_PT).toFixed(2)}pt}` : `, mark options={line width=${(0.5 * PX_TO_PT).toFixed(2)}pt}`
-        out.push(`\\addplot[only marks, mark=${mark}, mark size=${(r * PX_TO_PT).toFixed(2)}pt, ${filled ? `fill=${col}, draw=${props.stroke && isColor(props.stroke) ? c.color(props.stroke) : col}` : `draw=${col}`}${op < 1 ? `, opacity=${op}` : ''}${edge}${extra ? ', ' + extra : ''}] table[x=x,y=y] {${f}};${!extra && key ? `\n\\addlegendentry{${tex(key)}}` : ''}`)
-      }
-      return out
-    }
-    case 'AreaY': {
-      // band = closed polygon: upper edge forward, lower edge backward (vertices are the data;
-      // PGFPlots' fillbetween is not used: its layers break inside shifted groupplots)
-      const x = ax('x')!
-      const y1 = ax('y1') ?? (() => 0)
-      const y2 = ax('y2') ?? ax('y')!
-      const z = ax('z')
-      const fillAcc = accessor(props.fill ?? '#999999', all)!
-      const groups = new Map<string, any[]>()
-      data.forEach((d, i) => {
-        const k = z ? String(z(d, i)) : '_'
-        ;(groups.get(k) ?? groups.set(k, []).get(k)!).push(d)
-      })
-      for (const [, g] of groups) {
-        const pts = g.map((d, i) => [coord(X, x(d, i)), Number(y1(d, i)), Number(y2(d, i))]).sort((a, b) => a[0] - b[0])
-        // split at gaps (nulls are gaps)
-        const segs: number[][][] = [[]]
-        for (const q of pts) {
-          if (q.every(Number.isFinite)) segs[segs.length - 1].push(q)
-          else if (segs[segs.length - 1].length) segs.push([])
-        }
-        const colHex = resolveColor(fillAcc(g[0], 0), p.spec)
-        for (const s of segs.filter((s) => s.length > 1)) {
-          const poly = [...s.map((q) => [q[0], q[2]]), ...[...s].reverse().map((q) => [q[0], q[1]])]
-          const f = c.file(tag, ['x', 'y'], poly)
-          out.push(`\\addplot[${styleOf(props, c, colHex, 'fill').join(', ')}, forget plot] table[x=x,y=y] {${f}} -- cycle;`)
-        }
-      }
-      return out
-    }
-    case 'DifferenceY': {
-      const x = ax('x')!
-      const y1 = ax('y1')!
-      const y2 = ax('y2')!
-      const pts = data.map((d, i) => [coord(X, x(d, i)), Number(y1(d, i)), Number(y2(d, i))]).sort((a, b) => a[0] - b[0])
-      const polys = differencePolygons(pts.map((q) => q[0]), pts.map((q) => q[1]), pts.map((q) => q[2]))
-      const op = constNum(props.fillOpacity, 1)
-      for (const poly of polys) {
-        const col = c.color(poly.sign > 0 ? (props.positiveFill ?? 'red') : (props.negativeFill ?? 'blue'))
-        const f = c.file(`${tag}-${poly.sign > 0 ? 'pos' : 'neg'}`, ['x', 'y'], poly.pts)
-        out.push(`\\addplot[fill=${col}, draw=none${op < 1 ? `, fill opacity=${op}` : ''}, forget plot] table[x=x,y=y] {${f}} -- cycle;`)
-      }
-      return out
-    }
-    case 'BoxY': {
-      c.libs.add('statistics')
-      const x = ax('x')!
-      const y = ax('y')!
-      const groups = new Map<string, number[]>()
-      data.forEach((d, i) => {
-        const k = String(x(d, i))
-        ;(groups.get(k) ?? groups.set(k, []).get(k)!).push(Number(y(d, i)))
-      })
-      const fillCol = c.color(isColor(props.fill) ? props.fill : '#bcd4ec')
-      for (const [k, v] of groups) {
-        const b = boxStats(v)
-        const pos = coord(X, k)
-        const f = c.file(tag, ['y'], b.outliers.map((o) => [o]))
-        out.push(`\\addplot+[forget plot, solid, draw=black, fill=${fillCol}, mark=*, mark size=0.8pt, mark options={fill=${fillCol}, draw=${fillCol}}, boxplot prepared={draw direction=y, draw position=${pos}, lower whisker=${num(b.whiskerLow)}, lower quartile=${num(b.q1)}, median=${num(b.median)}, upper quartile=${num(b.q3)}, upper whisker=${num(b.whiskerHigh)}, box extend=0.6}] table[y=y] {${f}};`)
-      }
-      return out
-    }
-    case 'RuleX':
-    case 'RuleY': {
-      const isX = m.kind === 'RuleX'
-      const pos = accessor(props[isX ? 'x' : 'y'] ?? ((d: unknown) => d), all)!
-      const a1 = ax(isX ? 'y1' : 'x1')
-      const a2 = ax(isX ? 'y2' : 'x2')
-      const S = isX ? X : Y
-      const O = isX ? Y : X
-      const rows: number[][] = []
-      const items = all.length ? data : [null]
-      items.forEach((d, i) => {
-        const v = coord(S, all.length ? pos(d, i) : props[isX ? 'x' : 'y'])
-        const lo = a1 ? coord(O, a1(d, i)) : O.domain[0]
-        const hi = a2 ? coord(O, a2(d, i)) : O.domain[1]
-        if (!Number.isFinite(v)) return
-        rows.push(isX ? [v, lo] : [lo, v], isX ? [v, hi] : [hi, v], [NaN, NaN])
-      })
-      if (!rows.length) return out
-      const col = c.color(isColor(props.stroke) ? props.stroke : '#333333')
-      const f = c.file(tag, ['x', 'y'], rows)
-      out.push(`\\addplot[no markers, forget plot, color=${col}, line width=${(constNum(props.strokeWidth, 1) * PX_TO_PT).toFixed(2)}pt${dash(props.strokeDasharray) ? ', ' + dash(props.strokeDasharray) : ''}] table[x=x,y=y] {${f}};`)
-      return out
-    }
-    case 'RegressionY': {
-      const x = ax('x')!
-      const y = ax('y')!
-      const xs: number[] = []
-      const ys: number[] = []
-      data.forEach((d, i) => {
-        const a = Number(x(d, i))
-        const b = Number(y(d, i))
-        if (Number.isFinite(a) && Number.isFinite(b)) {
-          xs.push(a)
-          ys.push(b)
-        }
-      })
-      if (xs.length < 2) return out
-      const lr = linregress(xs, ys)
-      const predict = (v: number) => lr.intercept + lr.slope * v
-      const lo = Math.min(...xs)
-      const hi = Math.max(...xs)
-      const grid = Array.from({ length: 41 }, (_, i) => lo + ((hi - lo) * i) / 40)
-      const col = c.color(isColor(props.stroke) ? props.stroke : '#000000')
-      const conf = props.confidence === false ? null : constNum(props.confidence, 0.99)
-      if (conf !== null && xs.length > 2) {
-        const band = confidenceInterval(xs.map((v, i) => ({ x: v, y: ys[i] })), predict, 1 - conf)
-        const bands = grid.map((g) => band(g))
-        const poly = [...bands.map((b) => [b.x, b.right]), ...[...bands].reverse().map((b) => [b.x, b.left])]
-        const f = c.file(`${tag}-ci`, ['x', 'y'], poly)
-        out.push(`% ${Math.round(conf * 100)} % confidence band (analytic, same formula as the viewer)`, `\\addplot[fill=${col}, fill opacity=0.15, draw=none, forget plot] table[x=x,y=y] {${f}} -- cycle;`)
-      }
-      const f = c.file(tag, ['x', 'y'], grid.map((g) => [g, predict(g)]))
-      out.push(`\\addplot[no markers, forget plot, color=${col}, line width=${(1.5 * PX_TO_PT).toFixed(2)}pt] table[x=x,y=y] {${f}}; % OLS: slope ${num(lr.slope)}, intercept ${num(lr.intercept)}`)
-      return out
-    }
-    case 'Vector': {
-      c.tlibs.add('calc')
-      c.tlibs.add('arrows.meta')
-      const col = c.color(isColor(props.stroke) ? props.stroke : '#444444')
-      const L = (typeof props.length === 'function' ? Number(props.length({})) : constNum(props.length, 12)) * PX_TO_PT
-      for (const d of data) {
-        if (!('x1' in d)) continue
-        // fixed screen length along the drawn direction (pixel space), centred on the segment midpoint
-        out.push(`\\draw[-{Stealth[length=${(L * 0.35).toFixed(2)}pt]}, ${col}, line width=${(1 * PX_TO_PT).toFixed(2)}pt] ($(axis cs:${num(d.x)},${num(d.y)})!${(-L / 2).toFixed(2)}pt!(axis cs:${num(d.x1)},${num(d.y1)})$) -- ($(axis cs:${num(d.x)},${num(d.y)})!${(L / 2).toFixed(2)}pt!(axis cs:${num(d.x1)},${num(d.y1)})$);`)
-      }
-      return out
-    }
-    case 'Cell':
-    case 'Raster': {
-      const isCell = m.kind === 'Cell'
-      const x = ax('x')!
-      const y = ax('y')!
-      const v = ax('fill')!
-      if (data.length > texMax) return rasterLayer(m, mi, p, c, data.length)
-      const xsAll = isCell ? (X.categories ?? []) : null
-      const ysAll = isCell ? (Y.categories ?? []) : null
-      const map = new Map<string, number>()
-      data.forEach((d, i) => map.set(`${coord(X, x(d, i))}|${coord(Y, y(d, i))}`, Number(v(d, i))))
-      const xi = isCell ? xsAll!.map((_, i) => i) : [...new Set(data.map((d, i) => coord(X, x(d, i))))].sort((a, b) => a - b)
-      const yi = isCell ? ysAll!.map((_, i) => i) : [...new Set(data.map((d, i) => coord(Y, y(d, i))))].sort((a, b) => a - b)
-      const rows: number[][] = []
-      for (const yy of yi) for (const xx of xi) rows.push([xx, yy, map.get(`${xx}|${yy}`) ?? NaN])
-      const f = c.file(tag, ['x', 'y', 'v'], rows)
-      out.push(`% ${m.kind}: one cell per stored value; empty cells are nan (left blank, never coloured as 0)`, `\\addplot[matrix plot*, mesh/cols=${xi.length}, mesh/rows=${yi.length}, mesh/ordering=x varies, point meta=explicit, forget plot, unbounded coords=discard] table[x=x,y=y,meta=v] {${f}};`)
-      return out
-    }
-    case 'BarX': {
-      const x = ax('x')!
-      const y = ax('y')!
-      const fillAcc = accessor(props.fill ?? '#4682b4', all)!
-      const groups = new Map<string, number[][]>()
-      data.forEach((d, i) => {
-        const k = String(fillAcc(d, i))
-        ;(groups.get(k) ?? groups.set(k, []).get(k)!).push([Number(x(d, i)), coord(Y, y(d, i))])
-      })
-      const band = (p.spec.scales.y?.fn as any)?.bandwidth?.() ?? 10
-      for (const [k, pts] of groups) {
-        const col = c.color(resolveColor(k, p.spec))
-        const f = c.file(tag, ['x', 'y'], pts)
-        const key = !isColor(k) ? k : null
-        const extra = legendEntry(key)
-        out.push(`\\addplot[xbar, bar shift=0pt, bar width=${(band * PX_TO_PT).toFixed(2)}pt, fill=${col}, draw=${props.stroke && isColor(props.stroke) ? c.color(props.stroke) : 'none'}${extra ? ', ' + extra : ''}] table[x=x,y=y] {${f}};${!extra && key ? `\n\\addlegendentry{${tex(key)}}` : ''}`)
-      }
-      return out
-    }
-    case 'RectY': {
-      const x1 = ax('x1')!
-      const x2 = ax('x2')!
-      const y1 = ax('y1') ?? (() => 0)
-      const y2 = ax('y2') ?? ax('y')!
-      const rows: number[][] = []
-      data.forEach((d, i) => {
-        const a = Number(x1(d, i))
-        const b = Number(x2(d, i))
-        const lo = Number(typeof props.y1 === 'number' ? props.y1 : y1(d, i))
-        const hi = Number(y2(d, i))
-        rows.push([a, lo], [b, lo], [b, hi], [a, hi], [a, lo], [NaN, NaN])
-      })
-      const col = c.color(isColor(props.fill) ? props.fill : '#7aa6d6')
-      const f = c.file(tag, ['x', 'y'], rows)
-      out.push(`\\addplot[fill=${col}, draw=white, line width=0.4pt, forget plot] table[x=x,y=y] {${f}};`)
-      return out
-    }
-    case 'Text': {
-      const x = ax('x')!
-      const y = ax('y')!
-      const t = accessor(props.text, all)!
-      const anchor = props.textAnchor === 'start' ? 'west' : props.textAnchor === 'end' ? 'east' : 'center'
-      const dx = constNum(props.dx, 0) * PX_TO_PT
-      const dy = -constNum(props.dy, 0) * PX_TO_PT
-      const fs = constNum(props.fontSize, 0)
-      for (const [i, d] of data.entries()) {
-        const xv = coord(X, x(d, i))
-        const yv = typeof props.y === 'number' ? props.y : coord(Y, y(d, i))
-        if (!Number.isFinite(xv) || !Number.isFinite(yv)) continue
-        out.push(`\\node[anchor=${anchor}, inner sep=1pt, xshift=${dx.toFixed(2)}pt, yshift=${dy.toFixed(2)}pt${fs ? `, font=\\fontsize{${(fs * PX_TO_PT).toFixed(2)}}{${(fs * PX_TO_PT * 1.2).toFixed(2)}}\\selectfont` : ''}] at (axis cs:${num(xv)},${num(yv)}) {${tex(String(t(d, i)))}};`)
-      }
-      return out
-    }
-    case 'FastLines': {
-      const xs = props.xs as Float64Array
-      if (xs.length > texMax && !c.opt.downsample) return rasterLayer(m, mi, p, c, xs.length)
-      const ys = props.ys as Float64Array
-      const starts = props.starts as Int32Array
-      const rows: number[][] = []
-      for (let s = 0; s < starts.length; s++) {
-        const a = starts[s]
-        const b = s + 1 < starts.length ? starts[s + 1] : xs.length
-        for (let i = a; i < b; i++) rows.push([xs[i], ys[i]])
-        rows.push([NaN, NaN])
-      }
-      const f = c.file(tag, ['x', 'y'], rows)
-      out.push(`\\addplot[no markers, forget plot, color=${c.color(props.stroke)}, draw opacity=${props.opacity}, line width=${(constNum(props.width, 0.6) * PX_TO_PT).toFixed(2)}pt] table[x=x,y=y] {${f}};`)
-      return out
-    }
-    case 'Rect':
-    case 'Brush':
-      return out // interaction overlays: never exported
+function axisBody(m: PlotModel, p: PanelLayout, layout: FigureLayout, w: Writer, total: number): string[] {
+  const out = m.layers.flatMap((l) => layerTex(l, m, p, layout, w, total))
+  for (const t of p.texts) {
+    const bg = under(m, layout, t.x, t.y)
+    const color = bg ? (luminance(bg) > 140 ? 'black' : 'white') : t.color ? w.color(t.color) : 'black'
+    out.push(`\\node[anchor=${t.anchor}, inner sep=0pt, xshift=${mm(t.dx)}, yshift=${mm(t.dy)}, text=${color}, font=${font(t.pt)}] at ${cs(t.x, t.y)} {${nameLabel(t.text)}};`)
   }
   return out
 }
 
-async function rasterLayer(m: MarkSpec, mi: number, p: EmitPlot, c: Ctx, n: number): Promise<string[]> {
-  const url = p.rasterPng ? await p.rasterPng(mi) : null
-  if (!url) {
-    c.notes.push(`${m.kind} layer with ${n} points exceeds the TeX limit and could not be rasterised; it is omitted.`)
-    return [`% ${m.kind} layer omitted: ${n} points exceed the TeX limit (${TEX_MAX_POINTS}) and no raster was available`]
-  }
-  const name = `${c.opt.name}-layer${c.images.length ? `-${c.images.length + 1}` : ''}.png`
-  c.images.push({ name, dataUrl: url })
-  const X = axisScale(p.spec, 'x')
-  const Y = axisScale(p.spec, 'y')
-  c.rasterised.push(`${m.kind} (${n} points)`)
-  c.notes.push(`Data layer (${m.kind}, ${n.toLocaleString('en')} points) embedded as a 600 dpi image (${name}): above the TeX limit of ${TEX_MAX_POINTS.toLocaleString('en')} points; axes and labels are PGFPlots.`)
-  return [`% ${m.kind}: ${n} points > ${TEX_MAX_POINTS} (TeX memory) -> \\addplot graphics at 600 dpi; axes stay PGFPlots`, `\\addplot graphics[xmin=${short(X.domain[0])}, xmax=${short(X.domain[1])}, ymin=${short(Y.domain[0])}, ymax=${short(Y.domain[1])}] {${name}};`]
+function options(m: PlotModel, p: PanelLayout, layout: FigureLayout): string[] {
+  const f = layout.fonts
+  const o = ['scale only axis', `width=${mm(p.box.w)}`, `height=${mm(p.box.h)}`]
+  if (m.x.kind === 'hidden') o.push('hide axis', `xmin=${short(p.x.domain[0])}`, `xmax=${short(p.x.domain[1])}`, `ymin=${short(p.y.domain[0])}`, `ymax=${short(p.y.domain[1])}`, ...(m.y.reverse ? ['y dir=reverse'] : []))
+  else o.push(...axisOptions('x', m.x, p, m.grid.x), ...axisOptions('y', m.y, p, m.grid.y))
+  const rot = p.x.rotate === 45 ? 'rotate=45, anchor=north east' : p.x.rotate === 90 ? 'rotate=90, anchor=east' : 'anchor=north'
+  o.push(`xticklabel style={${rot}, align=center, inner sep=0mm, yshift=${mm(-xPad(f.tick))}, font=${font(f.tick)}}`, `yticklabel style={anchor=east, inner sep=${mm(PAD)}, font=${font(f.tick)}}`)
+  return o
 }
+
+export interface EmitOptions {
+  name: string
+  budget?: number
+}
+
+export function emitFigure(models: PlotModel[], layout: FigureLayout, opt: EmitOptions): Emitted {
+  const w = new Writer(opt.name, opt.budget ?? MAX_POINTS)
+  const f = layout.fonts
+  const total = models.reduce((s, m) => s + m.layers.reduce((n, l) => n + ('pts' in l ? l.pts.length : 'rows' in l ? l.rows.length : 0), 0), 0)
+  const body: string[] = []
+  const common = ['tick align=outside', 'tick pos=left', `major tick length=${mm(TICK)}`, 'unbounded coords=jump', 'axis line style={draw=black!60}', 'tick style={draw=black!60}', 'grid style={draw=black!12}', 'clip mode=individual', 'axis on top=false']
+  if (models.length > 1) {
+    const p0 = layout.panels[0].box
+    // a group is positioned by shifting its first axis: `at` does not apply to groupplot
+    body.push(`\\begin{scope}[shift={${at(p0.x, p0.y)}}]`, `\\begin{groupplot}[group style={group size=${layout.columns} by ${layout.rows}, horizontal sep=${mm(layout.hsep)}, vertical sep=${mm(layout.vsep)}}, ${common.join(', ')}, scale only axis, width=${mm(p0.w)}, height=${mm(p0.h)}, anchor=north west]`)
+    models.forEach((m, i) => body.push(`\\nextgroupplot[${options(m, layout.panels[i], layout).join(', ')}]`, ...axisBody(m, layout.panels[i], layout, w, total)))
+    body.push('\\end{groupplot}', '\\end{scope}')
+  } else {
+    const p = layout.panels[0]
+    body.push(`\\begin{axis}[${[...common, ...options(models[0], p, layout)].join(', ')}, at={${at(p.box.x, p.box.y)}}, anchor=north west]`, ...axisBody(models[0], p, layout, w, total), '\\end{axis}')
+  }
+
+  // axis labels and titles, at the positions the layout checked
+  const node = (x: number, y: number, text: string, pt: number, extra = '') => `\\node[anchor=north, inner sep=0pt, font=${font(pt)}${extra}] at ${at(x, y)} {${text}};`
+  layout.panels.forEach((p) => {
+    p.x.labelLines.forEach((line, k) => body.push(node(p.box.x + p.box.w / 2, p.box.y + p.box.h + p.x.labelOffset + k * lineHeight(f.label), mathLabel(line), f.label)))
+    p.y.labelLines.forEach((line, k) => {
+      const x = p.box.x - p.y.labelOffset - (p.y.labelLines.length - k - 0.5) * lineHeight(f.label)
+      body.push(`\\node[rotate=90, anchor=center, inner sep=0pt, font=${font(f.label)}] at ${at(x, p.box.y + p.box.h / 2)} {${mathLabel(line)}};`)
+    })
+    p.titleLines.forEach((line, k) => body.push(node(p.box.x + p.box.w / 2, p.box.y - GAP / 2 - lineHeight(f.tick) / 2 - (p.titleLines.length - k) * lineHeight(f.label), mathLabel(line), f.label)))
+  })
+  layout.title?.lines.forEach((line, k) => body.push(node(layout.title!.x, k * lineHeight(f.title), mathLabel(line), f.title, ', text depth=0.2ex')))
+
+  for (const e of layout.legend.items) {
+    const col = w.color(layout.colormap === 'grey' ? sample('grey', 0.3 + (0.7 * e.index) / Math.max(1, layout.legend.items.length - 1)) : e.color)
+    const many = layout.legend.items.length > 1
+    if (e.shape === 'line') body.push(`\\draw[${join([col, 'line width=0.8pt', many ? dashStyle(e.dash) : ''])}] ${at(e.x, e.y)} -- ${at(e.x + SWATCH, e.y)};`)
+    else if (e.shape === 'mark') body.push(`\\draw plot[mark=${many ? e.mark : '*'}, mark size=0.8mm, mark options={fill=${col}, draw=${col}}] coordinates {${at(e.x + SWATCH / 2, e.y)}};`)
+    else {
+      const r = `${at(e.x + 1, e.y - 1.2)} rectangle ${at(e.x + 1 + 3, e.y + 1.2)}`
+      const pattern = many && !layout.cellLabels ? PATTERNS[e.index % PATTERNS.length] : ''
+      body.push(`\\filldraw[fill=${col}, draw=black!50, line width=0.2pt] ${r};`)
+      if (pattern) body.push(`\\fill[pattern=${pattern}, pattern color=black!35] ${r};`)
+    }
+    body.push(`\\node[anchor=west, inner sep=0pt, font=${font(f.legend)}] at ${at(e.x + SWATCH + 1, e.y)} {${nameLabel(e.short)}};`)
+  }
+
+  const bar = layout.colorbar
+  if (bar) {
+    const n = 48
+    for (let i = 0; i < n; i++) {
+      const col = w.color(barColor(bar.colormap, { min: 0, max: 1, reverse: bar.reverse }, (i + 0.5) / n))
+      const { x, y, w: bw, h } = bar.box
+      body.push(bar.vertical ? `\\fill[${col}] ${at(x, y + h - ((i + 1) * h) / n)} rectangle ${at(x + bw, y + h - (i * h) / n + 0.05)};` : `\\fill[${col}] ${at(x + (i * bw) / n, y)} rectangle ${at(x + ((i + 1) * bw) / n + 0.05, y + h)};`)
+    }
+    body.push(`\\draw[black!60, line width=0.3pt] ${at(bar.box.x, bar.box.y)} rectangle ${at(bar.box.x + bar.box.w, bar.box.y + bar.box.h)};`)
+    for (const t of bar.ticks) {
+      const p = (t.value - bar.min) / (bar.max - bar.min || 1)
+      const text = t.text.replace(/^-/, '$-$')
+      if (bar.vertical) {
+        const y = bar.box.y + bar.box.h * (1 - p)
+        body.push(`\\draw[black!60] ${at(bar.box.x + bar.box.w, y)} -- ${at(bar.box.x + bar.box.w + TICK, y)};`, `\\node[anchor=west, inner sep=0pt, font=${font(f.tick)}] at ${at(bar.box.x + bar.box.w + TICK + PAD, y)} {${text}};`)
+      } else {
+        const x = bar.box.x + bar.box.w * p
+        body.push(`\\draw[black!60] ${at(x, bar.box.y + bar.box.h)} -- ${at(x, bar.box.y + bar.box.h + TICK)};`, node(x, bar.box.y + bar.box.h + TICK + PAD, text, f.tick))
+      }
+    }
+    const tw = Math.max(0, ...layout.labels.filter((l) => l.kind === 'colorbar' && l.pt === f.tick).map((l) => l.poly[1][0] - l.poly[0][0]))
+    bar.labelLines.forEach((line, k) => {
+      const lh = lineHeight(f.label)
+      if (bar.vertical) body.push(`\\node[rotate=90, anchor=center, inner sep=0pt, font=${font(f.label)}] at ${at(bar.box.x + bar.box.w + TICK + PAD + tw + GAP + (k + 0.5) * lh, bar.box.y + bar.box.h / 2)} {${mathLabel(line)}};`)
+      else body.push(node(bar.box.x + bar.box.w / 2, bar.box.y + bar.box.h + TICK + PAD + lineHeight(f.tick) + GAP / 2 + k * lh, mathLabel(line), f.label))
+    })
+  }
+
+  const colors = [...w.colors.entries()].map(([hex, n]) => `\\definecolor{${n}}{HTML}{${hex.slice(1)}}`)
+  const picture = [
+    '\\providecommand{\\kovdatadir}{.}% set this to the folder of this file when you \\input it from elsewhere',
+    '\\begin{tikzpicture}',
+    ...colors,
+    `\\useasboundingbox ${at(0, 0)} rectangle ${at(layout.width, layout.height)};`,
+    ...body,
+    '\\end{tikzpicture}%',
+    '',
+  ].join('\n')
+  return { picture, files: w.files, notes: [...new Set(w.notes)], points: w.points }
+}
+
+/** Preamble lines the picture needs. Math sub- and superscripts never go below 6 pt. */
+export function preamble(layout: FigureLayout): string {
+  const f = layout.fonts
+  const sizes = [...new Set([f.title, f.label, f.tick, f.legend, Math.max(MIN_PT, f.tick - 1)])].sort((a, b) => a - b)
+  return [
+    '\\usepackage{graphicx}',
+    '\\usepackage{pgfplots}',
+    '\\pgfplotsset{compat=1.18}',
+    '\\usepgfplotslibrary{groupplots}',
+    '\\usetikzlibrary{patterns}',
+    ...sizes.map((s) => `\\DeclareMathSizes{${s}}{${s}}{${Math.max(MIN_PT, s * 0.75)}}{${Math.max(MIN_PT, s * 0.6)}}`),
+  ].join('\n')
+}
+
+
