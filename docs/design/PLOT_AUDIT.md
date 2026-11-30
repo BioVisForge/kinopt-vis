@@ -111,13 +111,14 @@ They plot the in-memory toy problem, not a bundle.
 Considered and not added: KL divergence (C8, reason above); embeddings of α/β (C9–C10); parameter-index scatter
 (N4); a ternary α view (B4); objective landscape plots (no per-iteration history in the bundle).
 
-Limits found (no contract change requested; noted for KinOpt):
+Limits found (no contract change needed for the viewer; filed on KinOpt):
 
 - Per-start KKT: the bundle has stationarity and a verdict per start, but dual feasibility and complementary
   slackness only for the selected start (`kkt_conditions`). `ms-kkt` shows what is stored; per-start values of all four
-  conditions would be an additive 1.x column set in `multistart` if wanted later.
+  conditions would be an additive 1.x column set in `multistart`: [bibymaths/KinOpt#17](https://github.com/bibymaths/KinOpt/issues/17).
 - 0.10.0 vs 0.11.0: `kinopt bundle` reads results folders of 0.11 or later, so a 0.10.0 run has no bundle to compare.
-  The comparison works for any two 1.x bundles (e.g. `clip` vs `none`, which is how the tests exercise it).
+  The comparison works for any two 1.x bundles (e.g. `clip` vs `none`, which is how the tests exercise it):
+  [bibymaths/KinOpt#18](https://github.com/bibymaths/KinOpt/issues/18) (low priority).
 
 ## C. Coverage (updated in every PR)
 
@@ -156,9 +157,10 @@ Limits found (no contract change requested; noted for KinOpt):
 | N4, B8 | `ms-spread` | open |
 | B9 | `ms-dominance` | open |
 | B10 | `ms-kkt` | open |
-| C20, N8, B11 | `diag-constraints`, `diag-kkt`, `diag-kkt-mult`, `diag-reconstruction` | open |
+| C20, N8, B11 | `diag-constraints` | done (PR #4) |
+| B11 | `diag-kkt`, `diag-kkt-mult`, `diag-reconstruction` | open |
 | B13 | `diag-negative` | open |
-| C22, N2, S10 | Overview | open |
+| C22, N2, S10 | Overview | done (PR #4) |
 | B16 | Compare | open |
 | B17 | What-if | open |
 | C8, C9, C10, N3, docs images | — | dropped (reasons above) |

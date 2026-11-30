@@ -1,3 +1,4 @@
+# Jobs as in phoskintime-vis (see NOTICE), plus the fixture check. Job names are the required-check names.
 name: CI
 on:
   push:
@@ -7,18 +8,70 @@ on:
 permissions:
   contents: read
 jobs:
-  build:
+  lint-and-types:
+    name: Lint and type check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Check for the app
-        id: app
-        run: |
-          if [ -f package.json ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-node@v5
-        if: steps.app.outputs.present == 'true'
-        with: { node-version: "lts/*", cache: "npm" }
-      - if: steps.app.outputs.present == 'true'
-        run: npm ci && npm test --if-present && npm run build
-      - if: steps.app.outputs.present != 'true'
-        run: echo "No app yet (scaffold only)."
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run check
+
+  unit-and-parity:
+    name: Unit and parity tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm test
+
+  build:
+    name: Build (single file + pages)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run build:single
+      - name: Size of the single file (budget 2.5 MB)
+        run: |
+          bytes=$(stat -c %s dist-single/index.html)
+          echo "dist-single/index.html: $bytes bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$bytes" -le 2500000
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with: { name: dist-single, path: dist-single/index.html }
+
+  e2e:
+    name: End-to-end (Chromium + Firefox, file://)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox
+      - run: npm run build:single
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: playwright-results, path: test-results }
+
+  fixtures:
+    name: Fixtures match pinned KinOpt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.13' }
+      - run: pip install -r tests/requirements-fixtures.txt
+      - name: Regenerate the fixtures with KinOpt and compare them with the committed ones
+        env: { OMP_NUM_THREADS: '1', OPENBLAS_NUM_THREADS: '1', MKL_NUM_THREADS: '1' }
+        run: |
+          python tests/fixtures/make_fixtures.py --out "$RUNNER_TEMP/regen"
+          python tests/fixtures/compare_fixtures.py tests/fixtures "$RUNNER_TEMP/regen"

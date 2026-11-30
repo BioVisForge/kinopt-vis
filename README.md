@@ -17,12 +17,32 @@ KinOpt run  ──▶  run bundle (<run>.kinopt/ or <run>.kinopt.zip)  ──▶
 - **Producer:** [KinOpt](https://github.com/bibymaths/KinOpt) writes the run bundle.
 - **Contract:** the bundle is validated against `contracts/kinopt/<version>/`
   (`manifest.schema.json`, `tables.json`), published by KinOpt. Null means missing, never 0.
-- **Planned stack** (as phoskintime-vis): Svelte 5, SveltePlot, Vite; built into one offline HTML file;
-  ajv (schema validation), fflate (zip), hyparquet (Parquet).
+- **Stack** (as phoskintime-vis): Svelte 5, SveltePlot, Vite; built into one offline HTML file;
+  ajv (schema validation), fflate (zip), hyparquet (Parquet), jsPDF + svg2pdf.js (vector PDF).
 
 ## Status
 
-Repository scaffold only. See the issues and the roadmap for planned views.
+Phase 1 in progress (design: [docs/design/MAPPING.md](docs/design/MAPPING.md), plotting audit:
+[docs/design/PLOT_AUDIT.md](docs/design/PLOT_AUDIT.md)). Done: app shell, bundle loading (folder, zip, drag and drop),
+verification before opening (sha256, sizes, contract columns, dtypes and nullability; a failing bundle is refused,
+with an explicit "Open unverified"), Overview, first diagnostics panel. The contract is vendored from KinOpt 0.11.0's
+release branch and is **provisional** until KinOpt's `v0.11.0` tag.
+
+## Develop
+
+```bash
+npm ci
+npm run build:single      # dist-single/index.html: open it from disk, no server, no network
+npm run dev               # development server
+npm test                  # unit tests (vitest)
+npm run test:e2e          # Playwright, Chromium + Firefox, against the single file (build it first)
+npm run lint && npm run check
+```
+
+Test fixtures are written by KinOpt itself on its synthetic example (no real data):
+`pip install -r tests/requirements-fixtures.txt && python tests/fixtures/make_fixtures.py`
+(see [tests/fixtures/SOURCE.md](tests/fixtures/SOURCE.md)). Code adapted from phoskintime-vis is listed in
+[NOTICE](NOTICE).
 
 ## Contributing
 

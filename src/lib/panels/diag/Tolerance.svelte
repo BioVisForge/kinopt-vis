@@ -1,0 +1,26 @@
+<script lang="ts">
+  /**
+   * Residual against tolerance on a log axis, one row per item, failed first (audit C20, N8; B11). Shared by the
+   * constraint and KKT panels. Zeros cannot sit on a log axis: they are drawn at tolerance × 1e-3, as KinOpt's
+   * plot_constraint_residuals does, and listed as 0 in the data.
+   */
+  import { Plot, Dot, RuleX } from '../../plot'
+  import type { TolRow } from './tolerance'
+
+  let { rows, height = 0 }: { rows: TolRow[]; height?: number } = $props()
+  const groups = $derived([...new Set(rows.map((r) => r.group))])
+  const drawn = $derived(
+    rows.map((r) => ({ ...r, x: r.residual > 0 ? r.residual : r.tolerance * 1e-3, status: r.passed ? 'passed' : 'failed', zero: r.residual === 0 })),
+  )
+</script>
+
+<div class="grid" style={`grid-template-columns: repeat(${Math.min(groups.length, 2)}, minmax(0, 1fr))`}>
+  {#each groups as g (g)}
+    {@const d = drawn.filter((r) => r.group === g).sort((a, b) => Number(a.passed) - Number(b.passed) || b.x - a.x)}
+    <Plot title={g} height={height || Math.max(110, 26 * d.length + 50)} marginLeft={120} grid x={{ type: 'log', label: 'residual (log)' }} y={{ type: 'band', label: '', domain: d.map((r) => r.label) }} color={{ domain: ['passed', 'failed'], range: ['#009E73', '#D55E00'], legend: true }}>
+      <RuleX data={d} x="tolerance" y="label" stroke="var(--kov-ink-2)" strokeDasharray="4,3" />
+      <Dot data={d} x="x" y="label" r={5} fill="status" symbol={(r: any) => (r.zero ? 'circle' : 'square')} />
+    </Plot>
+  {/each}
+</div>
+<style>.grid { display: grid; gap: 8px; }</style>
