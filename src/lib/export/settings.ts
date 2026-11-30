@@ -1,4 +1,5 @@
 /** Export dialog settings, shared by all formats. */
+import type { TikzOptions } from '../tikz/options'
 export type SizePreset = 'single' | 'onehalf' | 'double' | 'poster' | 'custom'
 export const PRESETS: Record<Exclude<SizePreset, 'custom' | 'poster'>, { label: string; widthMm: number }> = {
   single: { label: 'Single column (85 mm)', widthMm: 85 },
@@ -18,8 +19,8 @@ export interface ExportSettings {
   footer: boolean
   /** SVG only: embed the font as data URL (true) or reference it by name (false) */
   svgEmbedFont: boolean
-  /** TikZ only: largest-triangle-three-buckets downsampling above the TeX threshold; off by default */
-  tikzDownsample: boolean
+  /** TikZ only: the user's overrides of the panel preset, per export */
+  tikz: Partial<TikzOptions>
   /**
    * Fit-to-width fixes, chosen in the dialog for one export and never remembered: keep every k-th
    * tick label on overflowing axes, shorten tick labels, or (confirmed) scale text below fontPt.
@@ -39,7 +40,7 @@ export interface ExportSettings {
 }
 
 /** Per-export choices that are never persisted (a confirmed "scale anyway" must not carry over). */
-export const TRANSIENT_KEYS = ['fitFewerTicks', 'fitShortenLabels', 'fitScale', 'fitReflow', 'fitReservePx', 'view'] as const
+export const TRANSIENT_KEYS = ['fitFewerTicks', 'fitShortenLabels', 'fitScale', 'fitReflow', 'fitReservePx', 'view', 'tikz'] as const
 
 export const DEFAULTS: ExportSettings = {
   preset: 'single',
@@ -51,7 +52,7 @@ export const DEFAULTS: ExportSettings = {
   caption: true,
   footer: true,
   svgEmbedFont: true,
-  tikzDownsample: false,
+  tikz: {},
   fitFewerTicks: false,
   fitShortenLabels: false,
   fitScale: false,

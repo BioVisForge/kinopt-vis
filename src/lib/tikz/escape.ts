@@ -16,10 +16,13 @@ const SPECIAL: Record<string, string> = {
 /** Unicode symbols that must be typeset as math (Greek, operators). */
 const MATH: Record<string, string> = {
   'μ': '\\mu', 'σ': '\\sigma', 'Δ': '\\Delta', 'δ': '\\delta', 'α': '\\alpha', 'β': '\\beta', 'γ': '\\gamma', 'θ': '\\theta', 'λ': '\\lambda', 'π': '\\pi', 'τ': '\\tau', 'ω': '\\omega', 'χ': '\\chi', 'Σ': '\\Sigma', 'ε': '\\varepsilon', 'ρ': '\\rho', 'ν': '\\nu', 'κ': '\\kappa', 'φ': '\\varphi',
-  '±': '\\pm', '−': '-', '×': '\\times', '·': '\\cdot', '≤': '\\leq', '≥': '\\geq', '→': '\\to', '←': '\\leftarrow', '≈': '\\approx', '≠': '\\neq', '∞': '\\infty', '‖': '\\|', '√': '\\surd', '∑': '\\sum', '²': '^{2}', '³': '^{3}', '¹': '^{1}', '⁰': '^{0}', '∗': '*',
+  '±': '\\pm', '−': '-', '×': '\\times', '·': '\\cdot', '≤': '\\leq', '≥': '\\geq', '→': '\\to', '←': '\\leftarrow', '≈': '\\approx', '≠': '\\neq', '∞': '\\infty', '‖': '\\|', '√': '\\surd', '∑': '\\sum', '²': '{}^{2}', '³': '{}^{3}', '¹': '{}^{1}', '⁰': '{}^{0}', '∗': '*',
+  'µ': '\\mu', 'Φ': '\\Phi', 'η': '\\eta', 'ζ': '\\zeta', 'ξ': '\\xi', 'ψ': '\\psi', 'Γ': '\\Gamma', 'Θ': '\\Theta', 'Λ': '\\Lambda', 'Π': '\\Pi', 'Ω': '\\Omega',
+  '↑': '\\uparrow', '↓': '\\downarrow', '↔': '\\leftrightarrow', '⇄': '\\leftrightarrow', '∝': '\\propto', '⋯': '\\cdots', '▶': '\\triangleright', '✔': '\\surd', '✖': '\\times',
+  ...Object.fromEntries([...'₀₁₂₃₄₅₆₇₈₉'].map((c, i) => [c, `{}_{${i}}`])),
 }
 
-const TEXT_SUBST: Record<string, string> = { '–': '--', '—': '---', '…': '\\ldots{}', '“': '``', '”': "''", '‘': '`', '’': "'", '\u00a0': '~', '°': '\\textdegree{}', '%': '\\%' }
+const TEXT_SUBST: Record<string, string> = { '–': '--', '—': '---', '…': '\\ldots{}', '“': '``', '”': "''", '‘': '`', '’': "'", '\u00a0': '~', '°': '\\textdegree{}', '§': '\\S{}', '%': '\\%' }
 
 /** Escape plain text for LaTeX; Greek and math symbols become inline math ($\mu$ ...). */
 export function tex(s: string): string {
@@ -45,22 +48,12 @@ export function tex(s: string): string {
     if (ch in SPECIAL) out += SPECIAL[ch]
     else if (ch in TEXT_SUBST) out += TEXT_SUBST[ch]
     else if (ch.charCodeAt(0) < 128) out += ch
-    else out += ch // other Unicode (é, Å) is fine with LuaLaTeX/fontspec and inputenc utf8
+    // accented Latin letters are fine with both engines; anything else would stop pdfLaTeX, so it is named
+    else if (ch.codePointAt(0)! <= 0x17f) out += ch
+    else out += `[U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}]`
   }
   flush()
   return out.replace(/\$\s*\$/g, '')
-}
-
-/** Axis label: escaped text, unit in brackets when given and not already present. */
-export function texLabel(label: string | undefined | null, unit?: string | null): string {
-  const l = (label ?? '').trim()
-  if (!unit || l.includes(`(${unit})`) || l.includes(`[${unit}]`)) return tex(l)
-  return `${tex(l)} [${tex(unit)}]`
-}
-
-/** Safe file stem for data files. */
-export function stem(s: string): string {
-  return s.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'x'
 }
 
 /** Full float64 precision for data files (toPrecision(17)); nan for null/NaN (PGFPlots: unbounded coords=jump). */

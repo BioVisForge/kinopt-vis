@@ -3,6 +3,7 @@ import { renderOffscreen, type ExportTarget, type Rendered } from './render'
 import { checkCanvasSize, physChunk, pngPixelSize, textChunk, withChunks } from './png'
 import { exportFilename, provenanceText, LAYOUT_PX_PER_MM, type ExportSettings, type Provenance } from './settings'
 import { fontBase64, FONT_FAMILY } from './fonts'
+import { resolveOptions } from '../tikz/options'
 import { toCsv } from '../transforms/table'
 import { span, spanAsync } from '../perf/spans'
 import { panelViews, viewCaption } from '../plot/zoom/views'
@@ -155,9 +156,9 @@ async function renderAs(t: ExportTarget, fmt: Format, s: ExportSettings): Promis
       const c = compose(t, r, s, false)
       return { name: name('pdf'), data: await spanAsync('export encode', 'pdf', () => svgToPdf(c, t, prov)), mime: 'application/pdf' }
     }
-    // TikZ: PGFPlots lays out its own text at the chosen pt, so the SVG fit-to-width check does not apply
+    // TikZ: its own layout engine fits the labels, so the SVG fit-to-width check does not apply
     const { tikzZip } = await import('../tikz/zip')
-    return { name: name('zip').replace(/\.zip$/, '_tikz.zip'), data: await tikzZip(t, r, s, prov), mime: 'application/zip' }
+    return { name: name('zip').replace(/\.zip$/, '_tikz.zip'), data: tikzZip(t, r, resolveOptions(t.tikz, s.tikz), t.tikz, prov), mime: 'application/zip' }
   } finally {
     r.destroy()
   }

@@ -34,6 +34,7 @@ export function panelTarget(def: PanelDef, b: LoadedBundle): ExportTarget {
     commits: [producerOf(b)],
     unverified: !b.verified,
     units: unitsFor(def, b),
+    tikz: def.tikz,
   }
 }
 
