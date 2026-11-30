@@ -24,11 +24,13 @@ Files (same path in both repositories):
   adapted  src/App.svelte
   copied   src/assets/fonts/PKVSans-Bold.ttf
   copied   src/assets/fonts/PKVSans-Regular.ttf
+  adapted  src/lib/compare/report.ts
   copied   src/lib/contracts/adapters/index.ts
   adapted  src/lib/contracts/adapters/types.ts
   adapted  src/lib/contracts/adapters/v1.ts
   adapted  src/lib/contracts/index.ts
   copied   src/lib/contracts/version.ts
+  adapted  src/lib/derive/compare.ts
   adapted  src/lib/export/actions.ts
   renamed  src/lib/export/compose.ts
   copied   src/lib/export/empty.ts
@@ -105,6 +107,7 @@ Files (same path in both repositories):
   copied   src/lib/transforms/stats.ts
   adapted  src/lib/transforms/table.ts
   adapted  src/lib/ui/CommandPalette.svelte
+  adapted  src/lib/ui/Compare.svelte
   adapted  src/lib/ui/ContextBar.svelte
   adapted  src/lib/ui/Help.svelte
   adapted  src/lib/ui/Inspector.svelte
@@ -118,12 +121,14 @@ Files (same path in both repositories):
   adapted  src/lib/ui/Sidebar.svelte
   adapted  src/lib/ui/state.svelte.ts
   adapted  src/lib/ui/TopBar.svelte
+  adapted  src/lib/ui/WhatIf.svelte
   copied   src/lib/workers/client.ts
   copied   src/lib/workers/decode.worker.ts
   copied   src/main.ts
   copied   src/svelteplot-helpers.d.ts
   copied   src/vite-env.d.ts
   copied   svelte.config.js
+  adapted  tests/e2e/compare.spec.ts
   adapted  tests/e2e/export.spec.ts
   adapted  tests/e2e/helpers.ts
   adapted  tests/e2e/ui.spec.ts

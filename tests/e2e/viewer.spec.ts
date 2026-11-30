@@ -21,6 +21,7 @@ for (const form of ['zip', 'folder'] as const) {
     for (const s of SECTIONS) {
       await goSection(page, s)
       await expect(page.locator(`[data-testid=nav-${s}]`)).toHaveAttribute('aria-current', 'page')
+      if (s === 'compare') await expect(page.locator('[data-testid=compare-ready]')).toBeVisible({ timeout: 60_000 })
       if ((PANEL_SECTIONS as readonly string[]).includes(s)) {
         for (const p of await renderSectionPanels(page)) {
           // diag-other is a data view (no plot)
