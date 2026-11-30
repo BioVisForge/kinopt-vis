@@ -16,6 +16,17 @@ import FitHeatmap from './fit/Heatmap.svelte'
 import SiteMetrics from './fit/SiteMetrics.svelte'
 import ObsVsRec from './fit/ObsVsRec.svelte'
 import Frechet from './fit/Frechet.svelte'
+import ActLines from './activity/Lines.svelte'
+import ActHeatmap from './activity/Heatmap.svelte'
+import ActSeries from './activity/Series.svelte'
+import ActSummary from './activity/Summary.svelte'
+import ActSiteDetail from './activity/SiteDetail.svelte'
+import AlphaSite from './weights/AlphaSite.svelte'
+import AlphaMatrix from './weights/AlphaMatrix.svelte'
+import Vertex from './weights/Vertex.svelte'
+import Beta from './weights/Beta.svelte'
+import WDist from './weights/Dist.svelte'
+import BoundPressure from './weights/BoundPressure.svelte'
 import Constraints from './diag/Constraints.svelte'
 import Kkt from './diag/Kkt.svelte'
 import KktMult from './diag/KktMult.svelte'
@@ -26,6 +37,9 @@ import OtherTables from './diag/OtherTables.svelte'
 const OBS: Requirement = { table: 'observed', columns: ['entity', 'site', 'time', 'value'] }
 const EST: Requirement = { table: 'estimated', columns: ['entity', 'site', 'time', 'value'] }
 const FIT = [OBS, EST]
+const ALPHA: Requirement = { table: 'edge_weights', columns: ['protein', 'psite', 'kinase', 'alpha'] }
+const BETA: Requirement = { table: 'regulator_weights', columns: ['kinase', 'component', 'beta', 'lower', 'upper'] }
+const ACT: Requirement = { table: 'kinase_activity', columns: ['kinase', 'time', 'activity'] }
 
 export const PANELS: PanelDef[] = [
   // ------------------------------------------------------------------ inputs & coverage
@@ -67,6 +81,43 @@ export const PANELS: PanelDef[] = [
   { id: 'fit-frechet', topic: 'fit', title: 'Curve similarity (Fréchet)', requires: [{ table: 'curve_similarity', columns: ['protein', 'psite', 'frechet', 'frechet_bucket', 'has_nan'] }], minSchema: '1.0',
     source: { fn: 'kinopt.analysis.curve_similarity', audit: ['curve_similarity'] },
     description: 'Discrete Fréchet distance between each site’s observed and estimated curve, largest first, by quantile bucket.', component: Frechet },
+
+  // ------------------------------------------------------------------ kinase activities
+  { id: 'act-lines', topic: 'activity', title: 'Kinase activity a_k(t)', requires: [ACT], minSchema: '1.0',
+    source: { fn: 'kinopt.analysis.kinase_activity', audit: ['A11'] },
+    description: 'a_k(t) = Σ_j β_kj X_kj(t) of every kinase over time; the kinase chosen in the context bar is highlighted.', component: ActLines },
+  { id: 'act-heatmap', topic: 'activity', title: 'Kinase × time activity', requires: [ACT], minSchema: '1.0',
+    source: { fn: 'kinopt.analysis.kinase_activity', audit: ['A11'] },
+    description: 'All activities at once, diverging around 0 (negative β can make an activity negative).', component: ActHeatmap },
+  { id: 'act-series', topic: 'activity', title: 'Input series of a kinase', requires: [{ table: 'kinase_series', columns: ['kinase', 'component', 'time', 'value'] }, BETA], minSchema: '1.0',
+    source: { fn: 'kinopt bundle (resim/kinase_series)', audit: ['N1'] },
+    description: 'The input series X_kj(t) of the selected kinase’s protein row and sites, labelled with their β.', component: ActSeries },
+  { id: 'act-summary', topic: 'activity', title: 'Activity summary', requires: [{ table: 'kinase_activity_summary', columns: ['kinase', 'latent_auc_abs', 'latent_peak_abs', 'frac_beta_at_bound'] }], minSchema: '1.0',
+    source: { fn: 'kinopt.analysis.kinase_activity_summary', audit: ['A1 table', 'kinase_activity_summary'] },
+    description: 'Per kinase: |AUC| and peak of the activity, β at bounds, top component (the former activity-summary CSV).', component: ActSummary },
+  { id: 'act-site-detail', topic: 'activity', title: 'β-site detail of a kinase', requires: [{ table: 'kinase_site_detail', columns: ['kinase', 'psite', 'beta', 'beta_at_bound', 'has_timeseries', 'importance_share'] }], minSchema: '1.0',
+    source: { fn: 'kinopt.analysis.kinase_site_detail', audit: ['A app drilldown'] },
+    description: 'The selected kinase’s components: share of the activity’s |AUC|, β, at bound, with or without a series.', component: ActSiteDetail },
+
+  // ------------------------------------------------------------------ α / β weights
+  { id: 'w-alpha-site', topic: 'weights', title: 'α composition per site', requires: [ALPHA], minSchema: '1.0',
+    source: { fn: null, audit: ['C14', 'B4'] },
+    description: 'Stacked α of each site’s kinases (Σ = 1), single-driver sites first.', component: AlphaSite },
+  { id: 'w-alpha-matrix', topic: 'weights', title: 'α matrix (kinase × site)', requires: [ALPHA], minSchema: '1.0',
+    source: { fn: null, audit: ['edge_weights'] },
+    description: 'α of every edge on a kinase × site grid; empty cells have no edge.', component: AlphaMatrix },
+  { id: 'w-vertex', topic: 'weights', title: 'α at the simplex vertices', requires: [ALPHA], minSchema: '1.0',
+    source: { fn: null, audit: ['B6'] },
+    description: 'Which α are 0, 1 or in between: the boundary pattern of the solution (vertex solutions).', component: Vertex },
+  { id: 'w-beta', topic: 'weights', title: 'β per kinase component', requires: [BETA], minSchema: '1.0',
+    source: { fn: null, audit: ['C14', 'B5'] },
+    description: 'Signed β with its bounds, at-bound components marked; share of Σ|β| on the protein row vs the sites.', component: Beta },
+  { id: 'w-dist', topic: 'weights', title: 'Distributions of α and β', requires: [ALPHA, BETA], minSchema: '1.0',
+    source: { fn: 'kinopt.fitanalysis.helpers.postfit.additional_plots', audit: ['C11', 'C12', 'C13'] },
+    description: 'ECDF of α and of β, each on its own scale, with every value marked.', component: WDist },
+  { id: 'w-bound-pressure', topic: 'weights', title: 'β at bounds per kinase', requires: [{ table: 'bound_pressure', columns: ['kinase', 'n_beta_sites', 'n_beta_at_lower', 'n_beta_at_upper', 'frac_beta_at_bound'] }], minSchema: '1.0',
+    source: { fn: 'kinopt.analysis.bound_pressure', audit: ['bound_pressure', 'A3'] },
+    description: 'β components at the lower bound, the upper bound or inside, per kinase.', component: BoundPressure },
 
   // ------------------------------------------------------------------ diagnostics
   { id: 'diag-constraints', topic: 'diag', title: 'Constraint checks', requires: [{ table: 'constraint_checks', columns: ['check', 'label', 'residual', 'tolerance', 'passed'] }], minSchema: '1.0',

@@ -53,6 +53,16 @@ export async function decodeParquet(buf: ArrayBuffer, name: string, path: string
       columns[cname] = { name: cname, dtype: isBool ? 'bool' : 'string', unit: dec?.unit ?? null, values: values as Column['values'] }
     }
   }
+  // an empty table has no row groups, hence no chunks: its columns still exist (from the schema / manifest)
+  const leaves = meta.schema.filter((e) => !e.num_children).map((e) => e.name)
+  for (const cname of new Set([...leaves, ...declared.keys()])) {
+    if (columns[cname]) continue
+    const dec = declared.get(cname)
+    const isNum = dec ? ['float64', 'int64'].includes(dec.dtype) : false
+    columns[cname] = isNum
+      ? { name: cname, dtype: dec!.dtype, unit: dec?.unit ?? null, values: new Float64Array(rows).fill(NaN), valid: new Uint8Array(rows) }
+      : { name: cname, dtype: dec?.dtype === 'bool' ? 'bool' : 'string', unit: dec?.unit ?? null, values: new Array(rows).fill(null) as Column['values'] }
+  }
   return { name, path, rows, columns }
 }
 

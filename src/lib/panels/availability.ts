@@ -14,7 +14,7 @@ export function availability(p: PanelDef, b: LoadedBundle): Availability {
       return { ok: false, reason: why ? `Manifest: “${why}”` : `Table “${r.table}” is not in this bundle (no reason given in the manifest).` }
     }
     if (r.columns && !b.hasTable(r.table, r.columns)) {
-      const have = new Set((b.tableEntry(r.table)?.columns ?? []).map((c) => c.name))
+      const have = new Set(b.columnsOf(r.table))
       return { ok: false, reason: `Table “${r.table}” lacks column(s): ${r.columns.filter((c) => !have.has(c)).join(', ')}.` }
     }
   }

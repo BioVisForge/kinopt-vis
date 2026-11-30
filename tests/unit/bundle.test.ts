@@ -144,3 +144,13 @@ describe('hard refusals (no unverified open)', () => {
     expect(() => new MemorySource('x', { 'a.txt': new Uint8Array([1]) })).toThrow(/not a KinOpt run bundle/)
   })
 })
+
+describe('empty tables', () => {
+  it('a 0-row table (control_dag of the synthetic run: no EGFR) still has its contract columns', async () => {
+    const b = await LoadedBundle.open(zipSource('synthetic'))
+    const t = await b.table('control_dag')
+    expect(t.rows).toBe(0)
+    expect(Object.keys(t.columns).sort()).toEqual(['delta_auc_abs', 'kinase', 'psite', 'sign', 'source', 'source_kind', 'target', 'target_kind', 'weight'])
+    expect(str(t, 'source')).toEqual([])
+  })
+})

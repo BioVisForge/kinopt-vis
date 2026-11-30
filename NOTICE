@@ -129,6 +129,7 @@ Files (same path in both repositories):
   adapted  tests/e2e/ui.spec.ts
   adapted  tests/e2e/viewer.spec.ts
   adapted  tests/fixtures/make_fixtures.py
+  adapted  tests/reference/compute_reference.py
   copied   tests/unit/arrows.test.ts
   adapted  tests/unit/bundle.test.ts
   copied   tests/unit/compare.test.ts
@@ -160,6 +161,7 @@ Files (same path in both repositories):
   adapted  tests/unit/transforms.test.ts
   adapted  tsconfig.json
   adapted  vite.config.ts
+  adapted  vitest.parity.config.ts
 
 Also from phoskintime-vis: the PKV Sans font (src/assets/fonts/, SIL OFL 1.1, see THIRD_PARTY.md), the export
 design (its decisions 0002 and 0003) and the UI stack and design tokens (its decision 0004).

@@ -136,13 +136,13 @@ Limits found (no contract change needed for the viewer; filed on KinOpt):
 | C21 | `in-range` | done (PR #10) |
 | B14 | `in-degree` | done (PR #10) |
 | N1, B15 | `in-availability` | done (PR #10) |
-| A11 | `act-lines` | open |
-| — | `act-heatmap`, `act-summary`, `act-site-detail`, `act-series` | open |
-| C11–C13 | `w-dist` | open |
-| C14, B4 | `w-alpha-site` | open |
-| B5 | `w-beta` | open |
-| B6 | `w-vertex` | open |
-| — | `w-alpha-matrix`, `w-bound-pressure` | open |
+| A11 | `act-lines` | done (PR #11) |
+| — | `act-heatmap`, `act-summary`, `act-site-detail`, `act-series` | done (PR #11) |
+| C11–C13 | `w-dist` | done (PR #11) |
+| C14, B4 | `w-alpha-site` | done (PR #11) |
+| B5 | `w-beta` | done (PR #11) |
+| B6 | `w-vertex` | done (PR #11) |
+| — | `w-alpha-matrix`, `w-bound-pressure` | done (PR #11) |
 | A12 | `ctl-decomposition` | open |
 | A1 / S1, A2 / S2, A3 / S3 | `ctl-load`, `ctl-breadth-load`, `ctl-pressure-load` | open |
 | A4 / S4, A5 / S5 | `ctl-fragility-dist`, `ctl-fragile-top` | open |

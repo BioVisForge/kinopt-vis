@@ -427,7 +427,7 @@ Every cross-cutting feature of phoskintime-vis @ `493e9bd`, implemented the same
 | 23 | Perf spans for timing tests | `perf/spans.ts` | done (PR #4) |
 | 24 | Single-file offline build (`vite build --mode single`, vite-plugin-singlefile), strict CSP, size budget 2.5 MB | `vite.config.ts`, `index.html` | done (PR #4): 1.38 MB; CSP without network (connect-src self/blob/data) |
 | 25 | Pages build with demo bundle | `vite build`, `scripts/copy-demo.mjs`, `pages.yml` | build done (PR #4); deploy in the Pages PR |
-| 26 | Unit tests (vitest, node env), parity tests against the producer's own code | `tests/unit`, `tests/parity`, `tests/reference` | unit done (PR #4); parity tests with the resim engine |
+| 26 | Unit tests (vitest, node env), parity tests against the producer's own code | `tests/unit`, `tests/parity`, `tests/reference` | done (PR #11): engine vs the bundle tables of both fixtures and vs 17 KinOpt-computed scenarios (max relative error 6.2e-16); CI recomputes the reference with kinopt==0.11.0 |
 | 27 | E2E (Playwright, Chromium + Firefox, `file://`), downloads, axe | `playwright.config.ts`, `tests/e2e` | done (PR #4), with the no-network assertion |
 | 28 | Lint (eslint) and type check (`svelte-check --fail-on-warnings`) | `eslint.config.js`, `tsconfig.json` | done (PR #4) |
 | 29 | CI jobs as in phoskintime-vis | `.github/workflows/ci.yml` | done (PR #4) + fixtures job |

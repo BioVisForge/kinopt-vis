@@ -31,7 +31,12 @@
       ctxOpts = { sites: [], kinases: [], proteins: [] }
       return
     }
-    contextOptions(b).then((o) => (ctxOpts = o))
+    contextOptions(b).then((o) => {
+      ctxOpts = o
+      // one default for the context bar and every panel: the first site and the first kinase (sorted)
+      if (!o.sites.some((s) => s.key === app.ctx.site) && o.sites[0]) app.setCtx('site', o.sites[0].key)
+      if (!o.kinases.includes(app.ctx.kinase ?? '') && o.kinases[0]) app.setCtx('kinase', o.kinases[0])
+    })
   })
   function onkeydown(e: KeyboardEvent) {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
