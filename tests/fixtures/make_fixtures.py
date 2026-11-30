@@ -164,7 +164,7 @@ def v_wrong_dtype(files, m):
     p = "tables/edge_weights.parquet"
     t = read_table(files, p)
     i = t.schema.get_field_index("alpha")
-    files[p] = parquet_bytes(t.set_column(i, "alpha", pa.array([str(v) for v in t["alpha"].to_pylist()])))
+    files[p] = parquet_bytes(t.set_column(i, "alpha", pa.array([f"{v:.6g}" for v in t["alpha"].to_pylist()])))
     relist(files, m, p)
     set_manifest(files, m)
 

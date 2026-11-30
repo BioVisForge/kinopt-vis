@@ -14,5 +14,6 @@ Producer: KinOpt 0.11.0 from `release/0.11.0-defaults` @ `fee1b11654a23f4bf99cd2
 
 Regenerate: `pip install -r tests/requirements-fixtures.txt && python tests/fixtures/make_fixtures.py`.
 The CI job "Fixtures match pinned KinOpt" regenerates them and runs `compare_fixtures.py`, which fails on any
-difference in content (the fields that record when and where a bundle was written are excluded; the script prints
-the list).
+difference in content: discrete values exactly, floats to 1e-6 relative + 1e-10 absolute (KinOpt's optimiser differs
+at about 3e-9 relative between CPUs), with the fields that record when and where a bundle was written excluded; the
+script prints the list.

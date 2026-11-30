@@ -289,7 +289,7 @@ handling is the main risk, so it is tested on its own, §5.)
   then `git+https://github.com/bibymaths/KinOpt@fee1b11…`), regenerates everything into a temporary folder and runs
   `tests/fixtures/compare_fixtures.py`, which fails on any difference. A bundle cannot be byte-identical between two
   runs, so the comparison is on content: the file list; every table and array decoded, cell by cell (strings,
-  booleans, integers and nulls exactly; floats to 1e-9 relative, because the last bits differ between CPUs); the
+  booleans, integers and nulls exactly; floats to 1e-6 relative + 1e-10 absolute, because KinOpt's optimiser differs at about 3e-9 relative between CPUs (seen on GitHub's runners)); the
   manifest without the fields that record *when* and *where* (`created_utc`, `run_created_utc`, `bundle_id`,
   `producer.git_*`, file `sha256`/`bytes`); the provenance files are compared by name only
   (workbook, logs: timestamps), `run_config.json` without its timestamps; the convergence column `runtime_s` is
