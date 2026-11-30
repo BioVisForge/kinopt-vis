@@ -1,7 +1,7 @@
 # kinopt-vis
 
-> [!IMPORTANT]
-> **Pre-alpha: under active development.** Nothing is released yet; the bundle contract may still change.
+**Download:** the single file `kinopt-vis-<version>.html` from the [latest release](https://github.com/BioVisForge/kinopt-vis/releases/latest)
+(open it from disk; no server, no network). **Demo:** https://biovisforge.github.io/kinopt-vis/ (KinOpt's synthetic example).
 
 **kinopt-vis** is an offline, single-file viewer for **KinOpt** run bundles: kinase–substrate network optimisation (kinase activities, α/β weights, contributions, knockouts).
 It is built the same way as [phoskintime-vis](https://github.com/BioVisForge/phoskintime-vis): same framework, structure,
@@ -20,13 +20,18 @@ KinOpt run  ──▶  run bundle (<run>.kinopt/ or <run>.kinopt.zip)  ──▶
 - **Stack** (as phoskintime-vis): Svelte 5, SveltePlot, Vite; built into one offline HTML file;
   ajv (schema validation), fflate (zip), hyparquet (Parquet), jsPDF + svg2pdf.js (vector PDF).
 
-## Status
+## Features
 
-Phase 1 in progress (design: [docs/design/MAPPING.md](docs/design/MAPPING.md), plotting audit:
-[docs/design/PLOT_AUDIT.md](docs/design/PLOT_AUDIT.md)). Done: app shell, bundle loading (folder, zip, drag and drop),
-verification before opening (sha256, sizes, contract columns, dtypes and nullability; a failing bundle is refused,
-with an explicit "Open unverified"), Overview, first diagnostics panel. The contract is vendored from KinOpt's
-`v0.11.0` release tag.
+- Verification before opening (sha256, sizes, contract columns, dtypes, nullability); a failing bundle is refused, with
+  an explicit "Open unverified".
+- 49 panels in eight sections (Inputs & coverage, Fit quality, Kinase activities, α / β weights, Contributions &
+  knockouts, Network, Starts & identifiability, Diagnostics), covering every figure KinOpt's former app and scripts drew
+  ([plotting audit](docs/design/PLOT_AUDIT.md)).
+- The KinOpt model recomputed in the browser, parity-tested against KinOpt 0.11.0: what-if knockouts and edits, the
+  control DAG for any protein.
+- Run comparison, exports (PNG, SVG, PDF, CSV, TikZ) with provenance, themes, command palette, keyboard access.
+
+Design: [docs/design/MAPPING.md](docs/design/MAPPING.md). The contract is vendored from KinOpt's `v0.11.0` release tag.
 
 ## Develop
 
@@ -35,7 +40,9 @@ npm ci
 npm run build:single      # dist-single/index.html: open it from disk, no server, no network
 npm run dev               # development server
 npm test                  # unit tests (vitest)
-npm run test:e2e          # Playwright, Chromium + Firefox, against the single file (build it first)
+npm run test:parity       # the in-browser model against KinOpt's own output
+npm run build             # Pages build with the demo bundles (dist/)
+npm run test:e2e          # Playwright, Chromium + Firefox, against the single file and the Pages build (build both first)
 npm run lint && npm run check
 ```
 

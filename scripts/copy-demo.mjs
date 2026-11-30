@@ -2,5 +2,5 @@
 // hosted demo can offer them. Adapted from phoskintime-vis scripts/copy-demo.mjs (see NOTICE).
 import { mkdirSync, copyFileSync } from 'node:fs'
 mkdirSync('dist/demo', { recursive: true })
-for (const n of ['synthetic', 'synthetic-clip']) copyFileSync(`tests/fixtures/${n}.kinopt.zip`, `dist/demo/${n}.kinopt.zip`)
+for (const n of ['synthetic', 'synthetic-clip', 'synthetic-softplus']) copyFileSync(`tests/fixtures/${n}.kinopt.zip`, `dist/demo/${n}.kinopt.zip`)
 console.log('demo bundles copied to dist/demo/')

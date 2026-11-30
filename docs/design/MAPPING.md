@@ -345,8 +345,9 @@ source table, nulls appear as empty cells, and a selection in the context bar up
   `Build (single file + pages)`, `End-to-end (Chromium + Firefox, file://)`, `Fixtures match pinned KinOpt`. The
   single-file size is printed by the build job; budget 2.5 MB as in phoskintime-vis.
 - Dependabot: add the `npm` ecosystem in the first PR that adds `package.json`.
-- GitHub Pages: `pages.yml` builds `dist/` + the synthetic bundle and deploys on push to `main` and by hand (no tags);
-  it needs Pages set to "GitHub Actions" in the repository settings.
+- GitHub Pages and releases: `publish.yml` (on a `v*` tag) tests, builds the single file, creates the GitHub release
+  (`kinopt-vis-<version>.html`, `SHA256SUMS`, release notes) and deploys the Pages demo; Zenodo archives the release.
+  The `github-pages` environment accepts `main` and `v*` tags.
 
 ---
 
@@ -425,7 +426,7 @@ Every cross-cutting feature of phoskintime-vis @ `493e9bd`, implemented the same
 | 22 | Accessibility: native `<dialog>`, WAI-ARIA menus/listbox/combobox, AA contrast tokens, axe in e2e (light + dark, every section) | `ui/*`, `tests/e2e/ui.spec.ts` | done (PR #4): axe on every panel section, light and dark, Chromium and Firefox |
 | 23 | Perf spans for timing tests | `perf/spans.ts` | done (PR #4) |
 | 24 | Single-file offline build (`vite build --mode single`, vite-plugin-singlefile), strict CSP, size budget 2.5 MB | `vite.config.ts`, `index.html` | done (PR #4): 1.38 MB; CSP without network (connect-src self/blob/data) |
-| 25 | Pages build with demo bundle | `vite build`, `scripts/copy-demo.mjs`, `pages.yml` | build done (PR #4); deploy in the Pages PR |
+| 25 | Pages build with demo bundle | `vite build`, `scripts/copy-demo.mjs`, `pages.yml` | done (PR #15): `publish.yml` deploys the demo (three synthetic runs) on every `v*` tag with the release; e2e serves the build and checks it requests nothing outside its origin |
 | 26 | Unit tests (vitest, node env), parity tests against the producer's own code | `tests/unit`, `tests/parity`, `tests/reference` | done (PR #11): engine vs the bundle tables of both fixtures and vs 17 KinOpt-computed scenarios (max relative error 6.2e-16); CI recomputes the reference with kinopt==0.11.0 |
 | 27 | E2E (Playwright, Chromium + Firefox, `file://`), downloads, axe | `playwright.config.ts`, `tests/e2e` | done (PR #4), with the no-network assertion |
 | 28 | Lint (eslint) and type check (`svelte-check --fail-on-warnings`) | `eslint.config.js`, `tsconfig.json` | done (PR #4) |
