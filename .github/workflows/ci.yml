@@ -44,7 +44,7 @@ jobs:
           echo "dist-single/index.html: $bytes bytes" | tee -a "$GITHUB_STEP_SUMMARY"
           test "$bytes" -le 2500000
       - run: npm run build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: dist-single, path: dist-single/index.html }
 
   e2e:
@@ -58,7 +58,7 @@ jobs:
       - run: npx playwright install --with-deps chromium firefox
       - run: npm run build:single
       - run: npm run test:e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: playwright-results, path: test-results }
 
