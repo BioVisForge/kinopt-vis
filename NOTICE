@@ -100,7 +100,7 @@ Files (same path in both repositories):
   copied   src/lib/transforms/box.ts
   copied   src/lib/transforms/compare.ts
   copied   src/lib/transforms/envelope.ts
-  copied   src/lib/transforms/gof.ts
+  adapted  src/lib/transforms/gof.ts
   copied   src/lib/transforms/kde.ts
   copied   src/lib/transforms/stats.ts
   adapted  src/lib/transforms/table.ts
@@ -124,6 +124,7 @@ Files (same path in both repositories):
   copied   src/svelteplot-helpers.d.ts
   copied   src/vite-env.d.ts
   copied   svelte.config.js
+  adapted  tests/e2e/export.spec.ts
   adapted  tests/e2e/helpers.ts
   adapted  tests/e2e/ui.spec.ts
   adapted  tests/e2e/viewer.spec.ts

@@ -418,9 +418,9 @@ Every cross-cutting feature of phoskintime-vis @ `493e9bd`, implemented the same
 | 14 | Parquet decode in a worker (hyparquet), null → NaN + validity, never 0 | `io/parquet.ts`, `workers/*` | done (PR #4) |
 | 15 | `.npy` reader | `io/npy.ts` | done (PR #4) |
 | 16 | Render queue (one panel per frame), table prefetch | `ui/renderQueue.ts`, `LoadedBundle.prefetch` | done (PR #4) |
-| 17 | Fast canvas layers for large dot/line sets (`?fast=0` to disable) | `plot/fast/*`, `panels/shared/FastLines` | ported (PR #4); first used by the fit panels |
-| 18 | Pan/zoom on scatter plots, "export current view" | `plot/zoom/*` | ported (PR #4); first used by the fit panels |
-| 19 | Exports: PNG (600 dpi), SVG, vector PDF (jsPDF + svg2pdf.js), CSV data, TikZ/PGFPlots; batch "export all" (zip); width fit check | `export/*`, `tikz/*` | ported (PR #4); export e2e with the fit panels |
+| 17 | Fast canvas layers for large dot/line sets (`?fast=0` to disable) | `plot/fast/*`, `panels/shared/FastLines` | done (PR #10): `fit-gof` draws on canvas above 1000 points |
+| 18 | Pan/zoom on scatter plots, "export current view" | `plot/zoom/*` | done (PR #10): `fit-site`, `fit-gof`, `fit-obs-vs-rec` |
+| 19 | Exports: PNG (600 dpi), SVG, vector PDF (jsPDF + svg2pdf.js), CSV data, TikZ/PGFPlots; batch "export all" (zip); width fit check | `export/*`, `tikz/*` | done (PR #10): e2e for PNG/SVG/PDF/CSV provenance, UNVERIFIED mark, and SVG of every panel (fit check honoured) |
 | 20 | Export provenance (bundle id, panel id, version in footers/metadata) | `export/formats.ts`, `compose.ts` | done (PR #4), with the UNVERIFIED mark (decision 3) |
 | 21 | Run comparison A vs B (+ overlays), aligned by order hash, HTML report, CSV | `ui/Compare.svelte`, `derive/compare.ts`, `compare/*` | planned |
 | 22 | Accessibility: native `<dialog>`, WAI-ARIA menus/listbox/combobox, AA contrast tokens, axe in e2e (light + dark, every section) | `ui/*`, `tests/e2e/ui.spec.ts` | done (PR #4): axe on every panel section, light and dark, Chromium and Firefox |

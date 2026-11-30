@@ -61,6 +61,9 @@
       {#if facts.reconstruction}<div class="tile"><span class="k">Reconstruction</span><span class="v" class:good={facts.reconstruction.passed === facts.reconstruction.total} class:badv={facts.reconstruction.passed < facts.reconstruction.total}>{facts.reconstruction.passed}/{facts.reconstruction.total}</span><span class="s">sites where Estimated is reproduced</span></div>{/if}
     {/if}
   </div>
+  {#if facts?.selectedNotAccepted}
+    <p class="warn" data-testid="ov-selected-not-accepted">The selected start ({m.selectedStart}) is not accepted (converged, feasible and KKT passed): no start was, so KinOpt kept the best feasible one. Treat this fit with care; see Starts & identifiability.</p>
+  {/if}
   {#if facts}
     <h2>Size</h2>
     <dl class="counts" data-testid="ov-counts">
@@ -98,6 +101,12 @@
       <tbody>{#each m.inputs as i}<tr><th scope="row">{i.name}</th><td>{i.bytes ?? '—'}</td><td><code title={i.sha256}>{i.sha256.slice(0, 16)}…</code></td><td>{i.copied ? i.path : 'no (recorded by sha256 only)'}</td></tr>{/each}</tbody>
     </table>
   </details>
+  {#if facts}
+    <details data-testid="ov-metrics">
+      <summary>Summary sheet ({facts.metrics.length} rows of the workbook)</summary>
+      <table class="tbl"><tbody>{#each facts.metrics as r}<tr><th scope="row">{r.metric}</th><td>{r.value !== null ? r.value : (r.text ?? '—')}</td></tr>{/each}</tbody></table>
+    </details>
+  {/if}
   <details data-testid="ov-config">
     <summary>Configuration ({configRows.length} settings) · seeds</summary>
     <p class="s">start seed {m.seeds.startSeed}, base seed {m.seeds.baseSeed}, starts {m.seeds.starts.join(', ')}; selected start {m.selectedStart ?? '—'}</p>

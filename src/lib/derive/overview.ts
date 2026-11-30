@@ -11,6 +11,10 @@ export interface OverviewFacts {
   starts: number
   startsConverged: number
   startsAccepted: number
+  /** The selected start (written to the workbook) is not accepted: KinOpt fell back to the best feasible start. */
+  selectedNotAccepted: boolean
+  /** The workbook's Summary sheet. */
+  metrics: { metric: string; value: number | null; text: string | null }[]
   hasKkt: boolean
   constraints: { passed: number; total: number } | null
   kkt: { passed: number; total: number; source: string | null } | null
@@ -46,6 +50,14 @@ export async function overviewFacts(b: LoadedBundle): Promise<OverviewFacts> {
     starts: ms.rows,
     startsConverged: bool(ms, 'success').filter((x) => x === true).length,
     startsAccepted: bool(ms, 'accepted').filter((x) => x === true).length,
+    selectedNotAccepted: (() => {
+      const S = bool(ms, 'selected'), A = bool(ms, 'accepted')
+      return S.some((s, i) => s === true && A[i] !== true)
+    })(),
+    metrics: (() => {
+      const T = str(metrics, 'text')
+      return M.map((m, i) => ({ metric: m ?? '', value: Number.isFinite(V[i]) ? V[i] : null, text: T[i] }))
+    })(),
     hasKkt: 'kkt_passed' in ms.columns,
     constraints: cc ? passCount(bool(cc, 'passed')) : null,
     kkt: kkt ? { ...passCount(bool(kkt, 'passed')), source: [...new Set(str(kkt, 'source').filter(Boolean))].join(', ') || null } : null,

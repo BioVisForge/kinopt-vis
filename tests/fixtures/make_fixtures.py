@@ -130,7 +130,8 @@ def v_core_missing(files, m):
 def v_noncore_missing_listed(files, m):
     del files["tables/control_dag.parquet"]
     m["files"] = [f for f in m["files"] if f["path"] != "tables/control_dag.parquet"]
-    m["missing"].append({"item": "control_dag", "reason": "removed for a kinopt-vis test"})
+    # KinOpt names a missing table "table <name>" (bundle/build.py)
+    m["missing"].append({"item": "table control_dag", "reason": "removed for a kinopt-vis test"})
     set_manifest(files, m)
 
 

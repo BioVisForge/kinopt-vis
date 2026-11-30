@@ -22,5 +22,7 @@ describe('overview facts', () => {
     expect(f.kkt!.total).toBe(4)
     expect(f.negative!.total).toBe(4)
     expect(f.reconstruction).toEqual({ passed: 4, total: 4 })
+    expect(f.selectedNotAccepted).toBe(false)
+    expect(f.metrics.map((m) => m.metric)).toEqual(expect.arrayContaining(['SSE', 'R-squared', 'Prediction transform', 'Sites with a negative prediction']))
   })
 })
