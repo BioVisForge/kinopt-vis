@@ -4,6 +4,7 @@ title: "kinopt-vis: offline viewer for KinOpt run bundles"
 type: software
 version: "0.2.0"
 date-released: "2026-12-01"
+doi: "10.5281/zenodo.24690642"
 authors:
   - family-names: "Mishra"
     given-names: "Abhinav"

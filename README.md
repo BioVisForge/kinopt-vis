@@ -1,5 +1,7 @@
 # kinopt-vis
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24690642.svg)](https://doi.org/10.5281/zenodo.24690642)
+
 **Download:** the single file `kinopt-vis-<version>.html` from the [latest release](https://github.com/BioVisForge/kinopt-vis/releases/latest)
 (open it from disk; no server, no network). **Demo:** https://biovisforge.github.io/kinopt-vis/ (KinOpt's synthetic example).
 
