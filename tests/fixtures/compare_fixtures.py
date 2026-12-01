@@ -20,6 +20,7 @@ from __future__ import annotations
 import io
 import json
 import math
+import re
 import os
 import sys
 import zipfile
@@ -28,6 +29,7 @@ from pathlib import Path
 import numpy as np
 import pyarrow.parquet as pq
 
+RUN_DATE = re.compile(r"kinopt_\d{8}\.log")
 RTOL, ATOL = 1e-6, 1e-10
 # Derived columns that subtract near-equal numbers (ΔAUC of a weak edge, the distance of |AUC| to the diagonal) turn the
 # optimiser's ~1e-9 differences into larger relative ones. A derived column inherits its error from the table's other
@@ -84,8 +86,17 @@ def strip(d, volatile: set[str]):
     return d
 
 
+def undated(files: dict[str, bytes]) -> dict[str, bytes]:
+    """KinOpt names its log after the day of the run: compare it, and its manifest entry, without the date."""
+    out = {RUN_DATE.sub("kinopt_DATE.log", n): v for n, v in files.items()}
+    if "manifest.json" in out:
+        out["manifest.json"] = RUN_DATE.sub("kinopt_DATE.log", out["manifest.json"].decode()).encode()
+    return out
+
+
 def compare_bundle(name: str, a: dict[str, bytes], b: dict[str, bytes]) -> list[str]:
     out: list[str] = []
+    a, b = undated(a), undated(b)
     if set(a) != set(b):
         return [f"{name}: file lists differ: only committed {sorted(set(a) - set(b))}, only regenerated {sorted(set(b) - set(a))}"]
     for path in sorted(a):
