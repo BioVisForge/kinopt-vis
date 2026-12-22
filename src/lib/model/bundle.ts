@@ -135,12 +135,8 @@ export class LoadedBundle {
     const ins = await inspectBundle(source, opts.onProgress)
     if (ins.problems.length && !opts.unverified) throw new BundleRefused(source.label, ins.problems)
     const b = new LoadedBundle(source, ins)
-    // labels need the names at once, so they are read before the bundle is shown. An unverified bundle may hold tables
-    // that cannot be read: it then keeps the ids as labels.
-    b.names = await loadNames(b, (t) => b.tableRaw(t)).catch((e) => {
-      if (b.verified) throw e
-      return new Names()
-    })
+    // labels need the names at once, so they are read before the bundle is shown
+    b.names = await loadNames(b, (t) => b.tableRaw(t))
     return b
   }
 

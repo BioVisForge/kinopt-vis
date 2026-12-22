@@ -14,7 +14,7 @@ export const adapterV1: VersionAdapter = {
   major: 1,
   contracts: [
     { minor: 0, contract: '1.0', provisional: false },
-    { minor: 1, contract: '1.1', provisional: true },
+    { minor: 1, contract: '1.1', provisional: false },
   ],
   toMeta(m): BundleMeta {
     const files: FileEntry[] = (m.files ?? []).map((f: any) => ({
@@ -82,7 +82,7 @@ export const adapterV1: VersionAdapter = {
       values: m.values ? { valueType: m.values.value_type, baseline: n(m.values.baseline), withoutBaseline: list(m.values.series_without_baseline) } : null,
       time: m.time ? { unit: m.time.time_unit, count: list(m.time.times).length } : null,
       unresolved: list(m.identifiers?.unresolved).map((x) => ({ table: x.table, input: x.input, status: x.status, reason: s(x.reason) })),
-      prior: m.alpha_prior ? { source: m.alpha_prior.source, strength: m.alpha_prior.strength, licences: licence(m.alpha_prior.licences) } : null,
+      prior: m.alpha_prior ? { source: m.alpha_prior.source, strength: m.alpha_prior.strength, key: JSON.stringify(m.alpha_prior), licences: licence(m.alpha_prior.licences) } : null,
       betaSign: s(m.weight_signs?.beta),
     }
   },

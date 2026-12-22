@@ -12,6 +12,8 @@
   import { usePanelState } from '../../ui/panelState'
   import Loading from '../Loading.svelte'
 
+  import { downloadHeader } from '../../derive/notes'
+
   let { bundle, report }: PanelProps = $props()
   const ps = usePanelState(untrack(() => bundle))
   let metric = $state(ps.get<'delta_auc_abs' | 'delta_peak_abs'>('metric', 'delta_auc_abs'))
@@ -31,7 +33,7 @@
   const data = $derived((cells ?? []).filter((c) => c.effect !== null).map((c) => ({ ...c, kinase: bundle.names.protein(c.kinase), target: bundle.names.site(c.protein, c.psite || null) })))
   const lim = $derived(Math.max(1e-12, ...data.map((c) => Math.abs(c.effect!))))
   function downloadSelected() {
-    download(`knockout-matrix-${metric}.csv`, new Blob([toCsv(bundle.names.withIds((cells ?? []).filter((c) => c.selected).map((c) => ({ kinase: bundle.names.protein(c.kinase), protein: bundle.names.protein(c.protein), psite: c.psite, metric, effect: c.effect }))))], { type: 'text/csv' }))
+    download(`knockout-matrix-${metric}.csv`, new Blob([downloadHeader(bundle) + toCsv(bundle.names.withIds((cells ?? []).filter((c) => c.selected).map((c) => ({ kinase: bundle.names.protein(c.kinase), protein: bundle.names.protein(c.protein), psite: c.psite, metric, effect: c.effect }))))], { type: 'text/csv' }))
   }
   $effect(() => {
     report.rows = (cells ?? []).map((c) => ({ kinase: bundle.names.protein(c.kinase), protein: bundle.names.protein(c.protein), psite: c.psite, kinase_order: c.kinase_order, target_order: c.target_order, metric, effect: c.effect, selected: c.selected }))

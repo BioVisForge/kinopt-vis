@@ -9,17 +9,17 @@ const licences = (c: Comparison) => (['a', 'b'] as const).flatMap((r) => (c[r].l
 
 export function deltasCsv(c: Comparison): string {
   const rows: Record<string, unknown>[] = []
-  for (const p of c.params.pairs) rows.push({ kind: `weight_${p.group}`, key: p.name, time: null, a: p.a, b: p.b, delta: p.delta, ratio: p.ratio })
-  for (const n of c.params.onlyA) rows.push({ kind: 'weight_only_in_A', key: n })
-  for (const n of c.params.onlyB) rows.push({ kind: 'weight_only_in_B', key: n })
-  for (const f of c.fit) rows.push({ kind: 'estimated', key: f.site, time: f.time, a: f.a, b: f.b, delta: f.delta, ...(c.weightIds.size ? { id: f.siteKey } : {}) })
-  for (const m of c.metrics) rows.push({ kind: 'metric', key: m.metric, a: m.a, b: m.b, delta: m.delta })
-  for (const k of c.knockouts) rows.push({ kind: 'knockout_delta_auc_abs', key: `${k.site} <- ${k.kinase}`, a: k.a, b: k.b, delta: k.delta, ...(c.weightIds.size ? { id: k.key } : {}) })
+  const w = c.weightIds
   // runs with ids: the id beside each name (weights by their id; sites and knockouts by the ids of their keys)
-  const ids = c.weightIds.size > 0
-  if (ids) for (const r of rows) if (String(r.kind).startsWith('weight_')) r.id = c.weightIds.get(String(r.key)) ?? null
+  const id = (x: string | undefined) => (w ? { id: x ?? null } : {})
+  c.params.pairs.forEach((p, i) => rows.push({ kind: `weight_${p.group}`, key: p.name, time: null, a: p.a, b: p.b, delta: p.delta, ratio: p.ratio, ...id(w?.pairs[i]) }))
+  c.params.onlyA.forEach((n, i) => rows.push({ kind: 'weight_only_in_A', key: n, ...id(w?.onlyA[i]) }))
+  c.params.onlyB.forEach((n, i) => rows.push({ kind: 'weight_only_in_B', key: n, ...id(w?.onlyB[i]) }))
+  for (const f of c.fit) rows.push({ kind: 'estimated', key: f.site, time: f.time, a: f.a, b: f.b, delta: f.delta, ...id(f.siteKey) })
+  for (const m of c.metrics) rows.push({ kind: 'metric', key: m.metric, a: m.a, b: m.b, delta: m.delta })
+  for (const k of c.knockouts) rows.push({ kind: 'knockout_delta_auc_abs', key: `${k.site} <- ${k.kinase}`, a: k.a, b: k.b, delta: k.delta, ...id(k.key) })
   const header = [`# kinopt-vis run comparison: A ${c.a.bundleId} vs B ${c.b.bundleId}`, '# delta = B - A; empty field = missing (null), never zero', ...(c.a.verified && c.b.verified ? [] : ['# UNVERIFIED: a compared bundle failed its integrity checks']), ...licences(c), ...c.notes.map((n) => `# note: ${n}`)]
-  return header.join('\n') + '\n' + toCsv(rows, ['kind', 'key', 'time', 'a', 'b', 'delta', 'ratio', ...(ids ? ['id'] : [])])
+  return header.join('\n') + '\n' + toCsv(rows, ['kind', 'key', 'time', 'a', 'b', 'delta', 'ratio', ...(w ? ['id'] : [])])
 }
 
 export function reportHtml(c: Comparison, root: HTMLElement): string {

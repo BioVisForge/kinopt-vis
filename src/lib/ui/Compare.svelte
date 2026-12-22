@@ -105,7 +105,7 @@
       </section>
       <section class="box">
         <h3>Objective by start</h3>
-        {#if !cmp.sameLoss}<p class="hint" data-testid="compare-no-objective">Not drawn: the runs used different losses, so their objectives are not on one scale. Each run’s own objectives are under Starts &amp; identifiability.</p>{:else}
+        {#if !cmp.sameObjective}<p class="hint" data-testid="compare-no-objective">Not drawn: the runs used different losses or priors, so their objectives are not on one scale. Each run’s own objectives are under Starts &amp; identifiability.</p>{:else}
         <div data-figure="objectives">
           <Plot height={220} grid inset={10} x={{ type: 'band', label: '', domain: ['A', 'B'] }} y={{ label: 'Final objective', tickFormat: fineTick(cmp.objectives.map((o) => o.objective)) }} color={{ scheme: { accepted: '#009E73', 'not accepted': '#D55E00' }, legend: true }}>
             <Dot data={cmp.objectives} x="run" y="objective" fill={(d: any) => (d.accepted ? 'accepted' : 'not accepted')} r={(d: any) => (d.selected ? 7 : 4)} />

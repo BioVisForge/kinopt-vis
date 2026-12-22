@@ -21,9 +21,9 @@
   const near = $derived(nearBestStarts(data?.s ?? [], rel))
   const selStart = $derived((data?.s ?? []).find((r) => r.selected)?.start)
   const params = $derived.by(() => {
-    const by = new Map<string, { label: string; id: string; parameter: string; values: number[]; selected: number | null }>()
+    const by = new Map<string, { label: string; id: string; conditional: boolean; parameter: string; values: number[]; selected: number | null }>()
     for (const r of data?.p ?? []) {
-      const e = by.get(r.label) ?? by.set(r.label, { label: r.label, id: r.id, parameter: r.parameter, values: [], selected: null }).get(r.label)!
+      const e = by.get(r.label) ?? by.set(r.label, { label: r.label, id: r.id, conditional: r.parameter === 'alpha' && bundle.names.isConditional(r.protein!, r.psite), parameter: r.parameter, values: [], selected: null }).get(r.label)!
       if (near.has(r.start) && Number.isFinite(r.value)) e.values.push(r.value)
       if (r.start === selStart) e.selected = r.value
     }
@@ -32,7 +32,7 @@
   const shown = $derived(params.slice(0, top))
   const points = $derived(shown.flatMap((p) => p.values.map((v) => ({ label: p.label, value: v }))))
   $effect(() => {
-    report.rows = params.map((p) => ({ parameter: p.label, ...bundle.names.idColumn(p.id), starts: p.values.length, min: p.values.length ? p.min : null, max: p.values.length ? p.max : null, spread: Number.isFinite(p.spread) ? p.spread : null, selected_start_value: p.selected }))
+    report.rows = params.map((p) => ({ parameter: p.label, ...bundle.names.idColumn(p.id), ...(bundle.names.hasIds ? { conditional: p.conditional } : {}), starts: p.values.length, min: p.values.length ? p.min : null, max: p.values.length ? p.max : null, spread: Number.isFinite(p.spread) ? p.spread : null, selected_start_value: p.selected }))
     const free = params.filter((p) => p.spread > 1e-3).length
     report.notes = [
       `Near-best starts: accepted starts with objective ≤ best + ${rel} × |best| (${near.size} of ${data?.s.length ?? 0}). A wide range means the data do not determine that weight (other values fit as well); a point means it is determined. ${free} of ${params.length} weights vary by more than 1e-3. Ringed: the selected start.`,

@@ -23,7 +23,8 @@ between.
 ### Changed
 
 - The loss type and version are shown beside objectives. A comparison gives no objective difference for runs with
-  different losses.
+  different losses or different priors on α.
+- The data file of "Edge load of a site" names the site.
 - "Dominant kinase across starts" uses the near-best starts instead of all accepted ones: an accepted start can have a
   clearly worse fit, and its dominant kinase then says nothing about what the data determine.
 

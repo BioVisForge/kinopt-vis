@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Names } from '../../src/lib/model/names'
+import { loadNames, Names } from '../../src/lib/model/names'
 import { LoadedBundle } from '../../src/lib/model/bundle'
 import { contextOptions } from '../../src/lib/panels/common'
 import { alphaRows } from '../../src/lib/panels/weights/load'
@@ -18,6 +18,8 @@ describe('labels', () => {
     expect([n.protein('P3'), n.protein('P4'), n.protein('P1'), n.protein('P2'), n.protein('PX')]).toEqual(['DEF', 'P4', 'ABC (P1)', 'ABC (P2)', 'PX'])
     expect(n.site('P1', 'S_1')).toBe('ABC (P1) S_1')
     expect(n.canonical('P3-T-2-phospho')).toBe('DEF T_2')
+    expect(n.canonical('P3-S-99-phospho')).toBe('DEF S_99') // not fitted, protein known
+    expect(n.canonical('PX-S-99-phospho')).toBe('PX-S-99-phospho')
     expect(n.canonical('unknown-id')).toBe('unknown-id')
   })
   it('a symbol that equals another protein’s id is not ambiguous', () => {
@@ -53,6 +55,14 @@ describe('names of a bundle', () => {
     const b = await LoadedBundle.open(zipSource('synthetic'))
     expect(b.names.hasIds).toBe(false)
     expect((await contextOptions(b)).kinases).toContainEqual({ id: 'ZK', label: 'ZK' })
+  })
+  it('unverified: a table that cannot be read costs only its own names', async () => {
+    const good = await LoadedBundle.open(zipSource('1.1/limits'))
+    const load = (verified: boolean) =>
+      loadNames(new Proxy(good, { get: (t, k) => (k === 'verified' ? verified : Reflect.get(t, k, t)) }), (n) => (n === 'observed' ? Promise.reject(new Error('broken')) : good.table(n)))
+    const n = await load(false)
+    expect([n.hasIds, n.protein('Z9ZZK4'), n.isConditional('Z9ZZS3', 'T_30')]).toEqual([true, 'ZK', true])
+    await expect(load(true)).rejects.toThrow('broken')
   })
   it('1.1: symbols on screen, ids in the options and joins', async () => {
     const b = await LoadedBundle.open(zipSource('1.1/limits'))

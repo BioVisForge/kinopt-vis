@@ -66,7 +66,11 @@ export class Names {
 
   /** Label of a canonical id (P04637, or P04637-S-15-phospho); the id itself if the bundle does not name it. */
   canonical(id: string): string {
-    return this.labelOfCanonical.get(id) ?? this.protein(id)
+    const known = this.labelOfCanonical.get(id)
+    if (known) return known
+    // a site that was not fitted is in no table of the fit; its protein may still have a symbol
+    const m = /^(.+)-([A-Z][a-z]*)-(\d+)-[a-z]+$/.exec(id)
+    return m && this.label.has(m[1]) ? this.site(m[1], `${m[2]}_${m[3]}`) : this.protein(id)
   }
 
   /** KinOpt's composed labels ("sum alpha P04637 S_15", "P04637|S_15", "kin::P04637") with symbols for the ids. */
@@ -94,34 +98,50 @@ export class Names {
       }
       const id = (v: unknown) => (typeof v === 'string' ? (this.idOf.get(v) ?? null) : null)
       if ('site' in out) add('site_id', this.canonicalOf.get(String(out.site)) ?? null)
-      for (const k of ['protein', 'kinase', 'dominant_kinase']) if (k in out) add(`${k}_id`, id(out[k]))
+      for (const k of ['protein', 'kinase', 'dominant_kinase', 'dominant_before', 'dominant_after']) if (k in out) add(`${k}_id`, id(out[k]))
       if ('alpha' in out && 'site' in out) add('conditional', conditional.has(String(out.site)))
       return out
     })
   }
 }
 
-/** Read the names of an opened bundle. `table` decodes a table without waiting for a frame. */
+/**
+ * Read the names of an opened bundle. `table` decodes a table without waiting for a frame. An unverified bundle may hold
+ * tables that cannot be decoded: each is skipped on its own, and its ids then stay as labels.
+ */
 export async function loadNames(b: LoadedBundle, table: (name: string) => Promise<Table>): Promise<Names> {
   if (!b.hasTable('edge_weights', ['gene', 'kinase_gene', 'site_id'])) return new Names()
-  const [ew, rw, obs] = await Promise.all(['edge_weights', 'regulator_weights', 'observed'].map(table))
   const symbols: [string, string | null][] = []
   const sites: [string, string | null, string | null][] = []
-  const pairs = (t: Table, id: string, gene: string) => {
-    if (!has(t, id) || !has(t, gene)) return
-    const G = str(t, gene)
-    str(t, id).forEach((x, i) => x && symbols.push([x, G[i]]))
-  }
-  pairs(ew, 'protein', 'gene')
-  pairs(ew, 'kinase', 'kinase_gene')
-  pairs(rw, 'kinase', 'kinase_gene')
-  pairs(obs, 'entity', 'gene')
-  // kinases without data are in no fitted table
+  const conditional: string[] = []
+  // kinases without data are in no table of the fit
   for (const k of [...(b.meta.kinaseData?.without ?? []), ...(b.meta.kinaseData?.withData ?? [])]) symbols.push([k.kinase, k.gene])
-  const P = str(ew, 'protein'), S = str(ew, 'psite'), C = str(ew, 'site_id')
-  for (let i = 0; i < ew.rows; i++) sites.push([P[i]!, S[i], C[i]])
-  const E = str(obs, 'entity'), OS = str(obs, 'site'), OC = has(obs, 'site_id') ? str(obs, 'site_id') : null
-  for (let i = 0; i < obs.rows; i++) sites.push([E[i]!, OS[i], OC?.[i] ?? null])
-  const flag = has(ew, 'conditional') ? bool(ew, 'conditional') : []
-  return new Names({ symbols, sites, conditional: P.flatMap((p, i) => (flag[i] === true ? [siteKey(p!, S[i])] : [])) })
+  /** table, [id column, symbol column] pairs, protein and site columns */
+  const SOURCES: [string, [string, string][], [string, string] | null][] = [
+    ['edge_weights', [['protein', 'gene'], ['kinase', 'kinase_gene']], ['protein', 'psite']],
+    ['regulator_weights', [['kinase', 'kinase_gene']], null],
+    ['observed', [['entity', 'gene']], ['entity', 'site']],
+    ['dropped_kinase_edges', [['protein', 'gene'], ['kinase', 'kinase_gene']], ['protein', 'psite']],
+  ]
+  const read = async ([name, genes, site]: (typeof SOURCES)[number]) => {
+    if (!b.hasTable(name)) return
+    const t = await table(name)
+    for (const [id, gene] of genes) {
+      if (!has(t, id) || !has(t, gene)) continue
+      const G = str(t, gene)
+      str(t, id).forEach((x, i) => x && symbols.push([x, G[i]]))
+    }
+    if (!site || !has(t, site[0]) || !has(t, site[1])) return
+    const P = str(t, site[0]), S = str(t, site[1]), C = has(t, 'site_id') ? str(t, 'site_id') : null
+    const flag = name === 'edge_weights' && has(t, 'conditional') ? bool(t, 'conditional') : null
+    P.forEach((p, i) => {
+      if (!p) return
+      sites.push([p, S[i], C?.[i] ?? null])
+      if (flag?.[i] === true) conditional.push(siteKey(p, S[i]))
+    })
+  }
+  await Promise.all(SOURCES.map((x) => read(x).catch((e) => {
+    if (b.verified) throw e
+  })))
+  return new Names({ symbols, sites, conditional })
 }

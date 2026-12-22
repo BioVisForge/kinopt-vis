@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bundleLicences, exportNotes, lossIssue, noRedistribution, panelNotes, priorNote, sameLoss } from '../../src/lib/derive/notes'
+import { bundleLicences, downloadHeader, exportNotes, lossIssue, noRedistribution, panelNotes, priorNote, sameLoss } from '../../src/lib/derive/notes'
 import { compareRuns } from '../../src/lib/derive/compare'
 import { nearBestStarts, type StartRow } from '../../src/lib/derive/starts'
 import { deltasCsv } from '../../src/lib/compare/report'
@@ -20,7 +20,11 @@ describe('notes', () => {
   it('conditional α on panels that use α, and only there', async () => {
     const b = await open('1.1/limits')
     expect(panelNotes(b, panel('w-alpha-site')).join()).toMatch(/conditional α.*QK.*SUB3 T_30/)
+    expect(panelNotes(b, panel('ctl-load')).join()).toMatch(/conditional α/)
+    expect(panelNotes(b, panel('in-degree'))).toEqual([])
     expect(panelNotes(b, panel('fit-site'))).toEqual([])
+    expect(downloadHeader(b)).toMatch(/# network_licence: CC-BY.*\n# note: †.*\n# note: The licences/)
+    expect(downloadHeader(await open('synthetic'))).toBe('')
     expect(panelNotes(await open('1.1/example'), panel('w-alpha-site'))).toEqual([])
   })
   it('the loss type and version beside objectives', async () => {
@@ -37,7 +41,7 @@ describe('notes', () => {
   it('a prior is named', async () => {
     const b = await open('1.1/example')
     expect(priorNote(b)).toBeNull()
-    b.meta.prior = { source: 'ptmlink', strength: 0.1, licences: { licences: ['X'], nonCommercial: false, noRedistribution: true, notes: [] } }
+    b.meta.prior = { source: 'ptmlink', strength: 0.1, key: 'k', licences: { licences: ['X'], nonCommercial: false, noRedistribution: true, notes: [] } }
     expect(priorNote(b)).toMatch(/ptmlink \(strength 0.1\)/)
     expect(noRedistribution(b)).toBe(true)
   })
@@ -57,7 +61,7 @@ describe('notes', () => {
 describe('comparison across schema versions', () => {
   it('different loss versions: no objective difference, and the identifiers are explained', async () => {
     const c = await compareRuns(await open('synthetic'), await open('1.1/example'))
-    expect(c.sameLoss).toBe(false)
+    expect(c.sameObjective).toBe(false)
     const o = c.metrics.filter((m) => /^objective/i.test(m.metric))
     expect(o.length).toBeGreaterThan(0)
     expect(o.every((m) => m.delta === null)).toBe(true)
@@ -65,14 +69,28 @@ describe('comparison across schema versions', () => {
   })
   it('two 1.1 runs: paired by id, named by symbol, † kept, ids in the CSV', async () => {
     const c = await compareRuns(await open('1.1/example'), await open('1.1/limits'))
-    expect([c.sameLoss, c.params.onlyA, c.params.onlyB]).toEqual([true, [], []])
+    expect([c.sameObjective, c.params.onlyA, c.params.onlyB]).toEqual([true, [], []])
     expect(c.params.pairs.map((p) => p.name)).toContain('α SUB3 T_30 † ← ZK')
     expect(JSON.stringify([c.params, c.sitesOnlyA])).not.toMatch(/Z9ZZ/)
     expect(deltasCsv(c)).toMatch(/α SUB3 T_30 † ← ZK,.*α Z9ZZS3 T_30 ← Z9ZZK4/)
   })
+  it('different priors: the penalty is in the objective, so no difference', async () => {
+    const a = await open('1.1/example'), b = await open('1.1/example')
+    b.meta.prior = { source: 'ptmlink', strength: 5, key: 'k', licences: { licences: ['X'], nonCommercial: false, noRedistribution: false, notes: [] } }
+    const c = await compareRuns(a, b)
+    expect(c.sameObjective).toBe(false)
+    expect(c.metrics.filter((m) => /^objective/i.test(m.metric)).every((m) => m.delta === null)).toBe(true)
+    expect(c.notes.join()).toMatch(/different prior on α.*Run B: α were fitted with a prior/)
+  })
+  it('equal labels of different proteins keep their own ids', async () => {
+    const csv = deltasCsv(await compareRuns(await open('synthetic'), await open('1.1/example')))
+    const line = (kind: string) => csv.split('\n').find((l) => l.startsWith(`${kind},α SUB1 S_10 ← ZK`))
+    expect(line('weight_only_in_A')).toMatch(/,α SUB1 S_10 ← ZK$/)
+    expect(line('weight_only_in_B')).toMatch(/,α Z9ZZS1 S_10 ← Z9ZZK4$/)
+  })
   it('two 1.0 runs compare as before', async () => {
     const c = await compareRuns(await open('synthetic'), await open('synthetic-clip'))
-    expect(c.sameLoss).toBe(true)
+    expect(c.sameObjective).toBe(true)
     expect(deltasCsv(c)).toContain('kind,key,time,a,b,delta,ratio\n')
   })
 })

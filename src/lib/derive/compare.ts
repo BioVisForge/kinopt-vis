@@ -9,7 +9,7 @@ import { bool, num, str } from '../transforms/table'
 import { CONDITIONAL_MARK } from '../model/names'
 import { loadSitePoints } from './sites'
 import { siteKey } from '../panels/common'
-import { bundleLicences, lossIssue, lossText, noRedistribution, sameLoss } from './notes'
+import { bundleLicences, lossIssue, lossText, noRedistribution, priorNote, sameLoss, sameObjective } from './notes'
 
 export interface RunInfo {
   label: string
@@ -36,12 +36,12 @@ export interface PairRow {
 export interface Comparison {
   a: RunInfo
   b: RunInfo
-  /** Objective values may be compared (same loss type and version). */
-  sameLoss: boolean
+  /** Objective values may be compared (same loss type and version, same prior). */
+  sameObjective: boolean
   /** What limits this comparison. */
   notes: string[]
-  /** Ids of the paired weights, by label (runs with ids only). */
-  weightIds: Map<string, string>
+  /** Ids of the weights, in the order of params.pairs, onlyA and onlyB; null if neither run has ids. */
+  weightIds: { pairs: string[]; onlyA: string[]; onlyB: string[] } | null
   sameConfig: boolean
   configDiff: { key: string; a: string; b: string }[]
   params: Alignment<ParamDelta>
@@ -106,16 +106,18 @@ export async function compareRuns(A: LoadedBundle, B: LoadedBundle): Promise<Com
     return a && b && b.includes(CONDITIONAL_MARK) && !a.includes(CONDITIONAL_MARK) ? a.replace(' ← ', `${CONDITIONAL_MARK} ← `) : (a ?? b ?? id)
   }
   const params = { ...byId, pairs: byId.pairs.map((p) => ({ ...p, name: labelOf(p.name) })), onlyA: byId.onlyA.map(labelOf), onlyB: byId.onlyB.map(labelOf) }
-  const hasIds = A.names.hasIds || B.names.hasIds
-  const weightIds = new Map(hasIds ? [...la.keys(), ...lb.keys()].map((id) => [labelOf(id), id]) : [])
-  const same = sameLoss(A.meta.loss, B.meta.loss)
+  const weightIds = A.names.hasIds || B.names.hasIds ? { pairs: byId.pairs.map((p) => p.name), onlyA: byId.onlyA, onlyB: byId.onlyB } : null
+  const same = sameObjective(A.meta, B.meta)
   const notes: string[] = []
   if (A.names.hasIds !== B.names.hasIds) notes.push('One run names proteins by UniProt accession (bundle schema 1.1), the other by the names of its input (1.0). Rows are paired by these identifiers, so weights, fits and knockouts that belong together may appear as “only in A” and “only in B”.')
-  if (!same) notes.push(`The runs used a different loss (A: ${lossText(A.meta.loss)}; B: ${lossText(B.meta.loss)}): their objective values are not comparable, and no difference is given.`)
+  if (!same && sameLoss(A.meta.loss, B.meta.loss)) notes.push('The runs used a different prior on α, whose penalty is part of the objective: their objective values are not comparable, and no difference is given.')
+  else if (!same) notes.push(`The runs used a different loss (A: ${lossText(A.meta.loss)}; B: ${lossText(B.meta.loss)}): their objective values are not comparable, and no difference is given.`)
   for (const [run, b] of [['A', A], ['B', B]] as const) {
     const issue = lossIssue(b)
     if (issue) notes.push(`Run ${run}: ${issue}`)
     if (b.meta.kinaseData?.conditionalSites.length) notes.push(`Run ${run}: the α of ${b.meta.kinaseData.conditionalSites.length} site(s) are conditional (†): kinases without data were dropped.`)
+    const prior = priorNote(b)
+    if (prior) notes.push(`Run ${run}: ${prior}`)
     if (noRedistribution(b)) notes.push(`Run ${run}: the licences of its network or prior do not allow redistribution; check them before you share a download.`)
   }
   const ia = new Map(sa.map((p) => [`${p.key}@${p.time}`, p])), ib = new Map(sb.map((p) => [`${p.key}@${p.time}`, p]))
@@ -152,7 +154,7 @@ export async function compareRuns(A: LoadedBundle, B: LoadedBundle): Promise<Com
   return {
     a: info(A),
     b: info(B),
-    sameLoss: same,
+    sameObjective: same,
     notes,
     weightIds,
     sameConfig: A.meta.configSha256 === B.meta.configSha256,

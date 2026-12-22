@@ -141,7 +141,7 @@ export interface BundleMeta {
   time: { unit: string; count: number } | null
   /** Input rows without a canonical id: listed, not fitted. */
   unresolved: { table: string; input: string; status: string; reason: string | null }[]
-  prior: { source: string; strength: number; licences: LicenceInfo } | null
+  prior: { source: string; strength: number; /** the whole manifest entry (with its hashes): equal for the same prior */ key: string; licences: LicenceInfo } | null
   /** What the sign of a β means, in KinOpt's words. */
   betaSign: string | null
 }

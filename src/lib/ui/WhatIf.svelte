@@ -5,6 +5,7 @@
    * with the baseline, differences shaded. Control layout from phoskintime-vis src/lib/ui/WhatIf.svelte (see NOTICE);
    * computation in the browser instead of an engine.
    */
+  import { downloadHeader } from '../derive/notes'
   import { Plot, Line, Dot, DifferenceY, BarX, RuleX } from '../plot'
   import { app } from './state.svelte'
   import { canResim, loadResim, type ResimBundle } from '../resim/load'
@@ -120,7 +121,7 @@
   const dmax = $derived(Math.max(1e-9, ...(result?.sites ?? []).map((x) => Math.abs(x.deltaAuc)).filter(Number.isFinite)))
   const changed = $derived((result?.sites ?? []).map((s) => ({ ...s, site: siteLabel(s.protein, s.psite || null), dominantBefore: s.dominantBefore && name(s.dominantBefore), dominantAfter: s.dominantAfter && name(s.dominantAfter) })).sort((x, y) => Math.abs(y.deltaAuc) - Math.abs(x.deltaAuc)))
   function csv() {
-    download('whatif.csv', new Blob([`# kinopt-vis what-if on ${b?.meta.bundleId}${b?.verified ? '' : ' (UNVERIFIED)'}\n# edits: ${edits.map(describe).join('; ') || 'none'}; transform ${result?.transform}\n# delta_auc_abs = baseline - modified of |AUC| (KinOpt's knockout sign)\n` + toCsv((b?.names.withIds ?? ((r) => r)).call(b?.names, changed.map((s) => ({ site: s.site, baseline_auc_abs: s.baselineAuc, modified_auc_abs: s.modifiedAuc, delta_auc_abs: s.deltaAuc, delta_peak_abs: s.deltaPeak, dominant_before: s.dominantBefore, dominant_after: s.dominantAfter, sum_alpha: s.sumAlpha }))))], { type: 'text/csv' }))
+    download('whatif.csv', new Blob([`# kinopt-vis what-if on ${b?.meta.bundleId}${b?.verified ? '' : ' (UNVERIFIED)'}\n# edits: ${edits.map(describe).join('; ') || 'none'}; transform ${result?.transform}\n# delta_auc_abs = baseline - modified of |AUC| (KinOpt's knockout sign)\n` + (b ? downloadHeader(b) : '') + toCsv((b?.names.withIds ?? ((r) => r)).call(b?.names, changed.map((s) => ({ site: s.site, baseline_auc_abs: s.baselineAuc, modified_auc_abs: s.modifiedAuc, delta_auc_abs: s.deltaAuc, delta_peak_abs: s.deltaPeak, dominant_before: s.dominantBefore, dominant_after: s.dominantAfter, sum_alpha: s.sumAlpha }))))], { type: 'text/csv' }))
   }
 </script>
 
