@@ -25,7 +25,7 @@
     return out
   })
   $effect(() => {
-    report.rows = rows
+    report.rows = rows.map((r) => ({ ...r, node: bundle.names.text(r.node), ...bundle.names.idColumn(r.node) }))
     report.notes = ['Number of edges per node: targets per kinase and kinases per target (network_nodes.degree).']
   })
 </script>

@@ -14,7 +14,7 @@
   import WhatIf from './lib/ui/WhatIf.svelte'
   import ExportDialog from './lib/export/ExportDialog.svelte'
   import { okabeIto } from './lib/ui/palette'
-  import { contextOptions, type SiteOption } from './lib/panels/common'
+  import { contextOptions, type KinaseOption, type SiteOption } from './lib/panels/common'
 
   // App shell adapted from phoskintime-vis src/App.svelte (see NOTICE).
   setPlotDefaults({ categoricalColorScheme: okabeIto, colorScheme: 'viridis' })
@@ -26,18 +26,18 @@
     document.documentElement.dataset.density = app.density
   })
   // global context options from the active bundle's weights
-  let ctxOpts = $state.raw<{ sites: SiteOption[]; kinases: string[]; proteins: string[] }>({ sites: [], kinases: [], proteins: [] })
+  let ctxOpts = $state.raw<{ sites: SiteOption[]; kinases: KinaseOption[] }>({ sites: [], kinases: [] })
   $effect(() => {
     const b = app.active
     if (!b) {
-      ctxOpts = { sites: [], kinases: [], proteins: [] }
+      ctxOpts = { sites: [], kinases: [] }
       return
     }
     contextOptions(b).then((o) => {
       ctxOpts = o
       // one default for the context bar and every panel: the first site and the first kinase (sorted)
       if (!o.sites.some((s) => s.key === app.ctx.site) && o.sites[0]) app.setCtx('site', o.sites[0].key)
-      if (!o.kinases.includes(app.ctx.kinase ?? '') && o.kinases[0]) app.setCtx('kinase', o.kinases[0])
+      if (!o.kinases.some((k) => k.id === app.ctx.kinase) && o.kinases[0]) app.setCtx('kinase', o.kinases[0].id)
     })
   })
   function onkeydown(e: KeyboardEvent) {

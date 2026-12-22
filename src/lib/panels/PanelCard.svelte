@@ -6,6 +6,7 @@
   import { enqueueRender } from '../ui/renderQueue'
   import { setPanelId } from '../ui/panelState'
   import { app, hashFor } from '../ui/state.svelte'
+  import { panelNotes } from '../derive/notes'
   import { openExport, quickExport } from '../export/actions'
   import type { Format } from '../export/formats'
 
@@ -101,7 +102,7 @@
       {#if loading}<span class="visually-hidden" role="status">Loading {def.title}</span>{/if}
     </figure>
     {#if error}<div class="na err">{error}</div>{/if}
-    {#each report.notes as n}<p class="note">{n}</p>{/each}
+    {#each [...report.notes, ...panelNotes(bundle, def)] as n}<p class="note">{n}</p>{/each}
     {#if showAbout}
       <div class="about">
         {#if def.source.fn}<p>Data as computed by KinOpt's <code>{def.source.fn}</code>.</p>{/if}
@@ -109,7 +110,7 @@
         <p>Tables: {def.requires.map((r) => r.table).join(', ') || '—'}. Minimum bundle schema {def.minSchema}.</p>
       </div>
     {/if}
-    {#if showData}<RawRows rows={report.rows} caption={`Data plotted in “${def.title}”`} />{/if}
+    {#if showData}<RawRows rows={bundle.names.withIds(report.rows)} caption={`Data plotted in “${def.title}”`} />{/if}
   {/if}
 </article>
 

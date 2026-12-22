@@ -4,8 +4,8 @@
   import { availability } from '../panels/availability'
   import { openExport } from '../export/actions'
 
-  import type { SiteOption } from '../panels/common'
-  let { sites = [], kinases = [], onopen }: { sites?: SiteOption[]; kinases?: string[]; onopen: (kind: 'zip' | 'folder') => void } = $props()
+  import type { KinaseOption, SiteOption } from '../panels/common'
+  let { sites = [], kinases = [], onopen }: { sites?: SiteOption[]; kinases?: KinaseOption[]; onopen: (kind: 'zip' | 'folder') => void } = $props()
   let dlg: HTMLDialogElement | undefined = $state()
   let q = $state('')
   let sel = $state(0)
@@ -25,7 +25,7 @@
       for (const p of PANELS)
         if (availability(p, b).ok) out.push({ id: `p-${p.id}`, label: p.title, kind: 'Panel', run: () => app.go(p.topic, p.id) })
     for (const s of sites) out.push({ id: `s-${s.key}`, label: s.label, kind: 'Site', run: () => app.setCtx('site', s.key) })
-    for (const k of kinases) out.push({ id: `k-${k}`, label: k, kind: 'Kinase', run: () => app.setCtx('kinase', k) })
+    for (const k of kinases) out.push({ id: `k-${k.id}`, label: k.label, kind: 'Kinase', run: () => app.setCtx('kinase', k.id) })
     out.push({ id: 'a-open-zip', label: 'Open bundle (zip)…', kind: 'Action', run: () => onopen('zip') })
     out.push({ id: 'a-open-folder', label: 'Open bundle (folder)…', kind: 'Action', run: () => onopen('folder') })
     if (app.bundles.length > 1) out.push({ id: 'a-compare', label: 'Compare runs', kind: 'Action', run: () => app.go('compare') })

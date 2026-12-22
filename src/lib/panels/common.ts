@@ -19,6 +19,12 @@ export interface SiteOption {
   label: string
 }
 
+/** A kinase: its id in the tables and its name for people. */
+export interface KinaseOption {
+  id: string
+  label: string
+}
+
 /** Stable key of a site for the URL and maps: "protein:psite" ("protein:" for a protein row). */
 export const siteKey = (protein: string, psite: string | null) => `${protein}:${psite ?? ''}`
 export const siteLabel = (protein: string, psite: string | null) => (psite ? `${protein} ${psite}` : `${protein} (protein)`)
@@ -35,12 +41,11 @@ export function sitesOf(t: Table, proteinCol = 'protein', psiteCol = 'psite'): S
 }
 
 /** Context-bar options: sites from edge_weights, kinases from regulator_weights and edge_weights. */
-export async function contextOptions(b: LoadedBundle): Promise<{ sites: SiteOption[]; kinases: string[]; proteins: string[] }> {
+export async function contextOptions(b: LoadedBundle): Promise<{ sites: SiteOption[]; kinases: KinaseOption[] }> {
   const [ew, rw] = await Promise.all([b.table('edge_weights'), b.table('regulator_weights')])
-  const sites = sitesOf(ew)
-  const kinases = [...new Set([...str(rw, 'kinase'), ...str(ew, 'kinase')].filter((x): x is string => !!x))].sort()
-  const proteins = [...new Set(sites.map((s) => s.protein))].sort()
-  return { sites, kinases, proteins }
+  const sites = sitesOf(ew).map((s) => ({ ...s, label: b.names.site(s.protein, s.psite) }))
+  const kinases = [...new Set([...str(rw, 'kinase'), ...str(ew, 'kinase')].filter((x): x is string => !!x))].map((id) => ({ id, label: b.names.protein(id) })).sort((x, y) => (x.label < y.label ? -1 : 1))
+  return { sites, kinases }
 }
 
 export const fmt = (v: number, d = 3) => (Number.isFinite(v) ? (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(d - 1) : v.toFixed(d)) : 'n/a')

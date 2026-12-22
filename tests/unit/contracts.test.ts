@@ -5,9 +5,9 @@ import { applyContract, ContractError } from '../../src/lib/contracts/index'
 import { contractTables, coreTables, tableSpec, parquetDtype } from '../../src/lib/contracts/tables'
 import { FIX } from './helpers'
 
-const manifest = () => {
-  const files = unzipSync(new Uint8Array(readFileSync(`${FIX}/synthetic.kinopt.zip`)))
-  const k = Object.keys(files).find((n) => n.endsWith('manifest.json'))!
+const manifest = (name = 'synthetic') => {
+  const files = unzipSync(new Uint8Array(readFileSync(`${FIX}/${name}.kinopt.zip`)))
+  const k = Object.keys(files).find((n) => /^[^/]+\/manifest\.json$/.test(n))!
   return JSON.parse(new TextDecoder().decode(files[k]))
 }
 
@@ -24,9 +24,25 @@ describe('contract and adapter', () => {
     expect(r.meta.inputs.map((i) => i.name)).toEqual(['input1', 'input2'])
     expect(r.meta.files.find((f) => f.path === 'resim/kinase_series.parquet')?.table).toBe('kinase_series')
   })
+  it('adapts a 1.1 manifest, and gives a 1.0 manifest the loss version 1', () => {
+    const r = applyContract(manifest('1.1/limits'))
+    expect(r.contract).toBe('1.1')
+    expect(r.meta.loss).toMatchObject({ type: 'weighted', version: 2, declared: true })
+    expect(r.meta.kinaseData?.without.map((k) => k.gene)).toEqual(['QK'])
+    expect(r.meta.network?.edgesLeftOut).toContainEqual({ reason: 'kinase_without_data', count: 1 })
+    const old = applyContract(manifest()).meta
+    expect(old.loss).toMatchObject({ type: 'weighted', version: 1, declared: false })
+    expect([old.licences, old.kinaseData, old.network, old.unresolved]).toEqual([null, null, null, []])
+  })
+  it('1.1 adds to 1.0 and removes nothing', () => {
+    const names = (v: string) => contractTables(v).flatMap((t) => t.columns.map((c) => `${t.name}.${c.name}`))
+    const now = new Set(names('1.1'))
+    expect(names('1.0').filter((n) => !now.has(n))).toEqual([])
+  })
   it('accepts a newer minor with a notice and validates its structure', () => {
-    const m = manifest()
+    const m = manifest('1.1/example')
     m.bundle_schema = '1.7'
+    expect(applyContract(m).contract).toBe('1.1')
     expect(applyContract(m).notices.join(' ')).toMatch(/newer than this viewer knows/)
     delete m.producer
     expect(() => applyContract(m)).toThrow(ContractError)

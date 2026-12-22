@@ -28,9 +28,9 @@
   const tmax = $derived(Math.max(1, ...rows.map((r) => r.time)))
   const x = $derived(scale === 'symlog' ? { type: 'symlog', ticks: symlogTicks(tmax), label: 'Time (min), symlog' } : { label: 'Time (min)' })
   $effect(() => {
-    report.rows = rows
+    report.rows = rows.map((r) => ({ ...r, kinase: bundle.names.protein(r.kinase) }))
     const none = kinases.filter((q) => rows.filter((r) => r.kinase === q).every((r) => r.activity === null))
-    report.notes = [`a_k(t) = Σ_j β_kj X_kj(t) over the kinase’s protein row and sites (input1 as fitted). Selected kinase ${k} in colour, the others grey.${none.length ? ` No activity (no usable series): ${none.join(', ')}.` : ''}`]
+    report.notes = [`a_k(t) = Σ_j β_kj X_kj(t) over the kinase’s protein row and sites (input1 as fitted). Selected kinase ${bundle.names.protein(k)} in colour, the others grey.${none.length ? ` No activity (no usable series): ${none.map((q) => bundle.names.protein(q)).join(', ')}.` : ''}`]
   })
 </script>
 

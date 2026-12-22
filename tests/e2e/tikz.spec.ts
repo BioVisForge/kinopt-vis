@@ -7,7 +7,7 @@ import { APP, PANEL_SECTIONS, goSection, openZip, waitVerified, watchErrors, wat
 
 // TikZ export through the real UI, offline from file://. The exported files of every panel are kept in
 // test-results/tikz/ for tests/tikz (overlaps at every target, LaTeX compilation).
-for (const bundle of ['synthetic', 'synthetic-clip', 'synthetic-softplus']) {
+for (const bundle of ['synthetic', 'synthetic-clip', 'synthetic-softplus', '1.1/limits']) {
   test(`every panel of ${bundle} exports as TikZ`, async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'collected once')
     test.setTimeout(600_000)

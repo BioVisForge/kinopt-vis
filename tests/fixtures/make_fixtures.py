@@ -143,7 +143,7 @@ def v_noncore_missing_unlisted(files, m):
 
 
 def v_newer_minor(files, m):
-    """bundle_schema 1.1 with an extra table and an extra column: readable, unknown parts ignored."""
+    """A 1.0 bundle that calls itself 1.1 without that schema's fields (and has unknown parts): refused."""
     m["bundle_schema"] = "1.1"
     t = pa.table({"site": pa.array(["a", "b"]), "score": pa.array([1.0, None])})
     files["tables/future_table.parquet"] = parquet_bytes(t)

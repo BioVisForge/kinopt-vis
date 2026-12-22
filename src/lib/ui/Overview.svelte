@@ -8,6 +8,9 @@
   import { fmt } from '../panels/common'
   import { PANELS } from '../panels/registry'
   import { availability } from '../panels/availability'
+  import { conditionalNote, licenceText, lossIssue, lossText, noRedistribution, priorNote } from '../derive/notes'
+  import { rows as tableRows } from '../transforms/table'
+  import RawRows from './RawRows.svelte'
   import { overviewFacts, type OverviewFacts } from '../derive/overview'
 
   let { bundle }: { bundle: LoadedBundle } = $props()
@@ -23,6 +26,27 @@
     overviewFacts(b).then((f) => (facts = f)).catch((e) => (err = (e as Error).message))
     if (b.fileEntry('resim/model.json')) b.json<typeof model>('resim/model.json').then((x) => (model = x))
   })
+  // what was left out of the fit (schema 1.1): shown as lists
+  const LEFT_OUT = [['dropped_kinase_edges', 'Edges of kinases without data'], ['excluded_edges', 'Network edges not used']] as const
+  let leftOut = $state.raw<{ title: string; rows: Record<string, unknown>[] }[]>([])
+  $effect(() => {
+    const b = bundle
+    leftOut = []
+    Promise.all(LEFT_OUT.filter(([t]) => (b.tableEntry(t)?.rows ?? 0) > 0).map(async ([t, title]) => ({ title, rows: named(tableRows(await b.table(t))) }))).then((x) => b === bundle && (leftOut = x))
+  })
+  /** The table's rows with a name in front of the ids. */
+  const named = (rows: Record<string, unknown>[]) =>
+    rows.map((r) => {
+      const n = (id: unknown) => bundle.names.canonical(String(id))
+      return 'source_id' in r ? { from: n(r.source_id), to: n(r.target_id), ...r } : { from: n(r.kinase), to: bundle.names.site(String(r.protein), r.psite as string | null), ...r }
+    })
+  const lists = $derived([
+    { title: 'Inputs without an identifier (not fitted)', items: m.unresolved.map((u) => `${u.input} (${u.table}): ${u.reason ?? u.status}`) },
+    { title: 'Series without a baseline value', items: m.values?.withoutBaseline.map((s) => bundle.names.canonical(s)) ?? [] },
+    { title: 'Kinases without data', items: m.kinaseData?.without.map((k) => `${bundle.names.protein(k.kinase)}: dropped from ${k.lostSites.map((s) => bundle.names.canonical(s)).join(', ')}`) ?? [] },
+    { title: 'Sites not fitted', items: m.kinaseData?.sitesNotFitted.map((s) => bundle.names.canonical(s)) ?? [] },
+  ].filter((l) => l.items.length))
+  const cautions = $derived([lossIssue(bundle), conditionalNote(bundle), priorNote(bundle)].filter((x): x is string => x !== null))
   const logs = $derived(m.files.filter((f) => f.path.startsWith('provenance/logs/')).map((f) => f.path))
   $effect(() => {
     const p = logName || logs[0]
@@ -38,7 +62,7 @@
   <dl class="lede">
     <div><dt>Bundle</dt><dd>{bundle.label}</dd></div>
     <div><dt>KinOpt</dt><dd>{m.kinoptVersion}{#if m.gitCommit} at <code>{m.gitCommit.slice(0, 7)}</code>{m.gitDirty ? ' (dirty)' : ''}{/if}</dd></div>
-    <div><dt>Method</dt><dd>{String(m.config.method ?? '—')}, {String(m.config.n_starts ?? '?')} starts, loss {String(m.config.loss_type ?? '—')}</dd></div>
+    <div><dt>Method</dt><dd>{String(m.config.method ?? '—')}, {String(m.config.n_starts ?? '?')} starts, loss {lossText(m.loss)}</dd></div>
     <div><dt>Prediction transform</dt><dd data-testid="ov-transform">{m.modelVariant ?? '—'}</dd></div>
     <div><dt>Run finished</dt><dd>{m.runCreatedUtc ?? '—'}</dd></div>
     {#if m.doi}<div><dt>DOI</dt><dd>{m.doi}</dd></div>{/if}
@@ -51,7 +75,7 @@
       <span class="s">{m.files.length} files: sha256, size, contract columns and dtypes</span>
     </div>
     {#if facts}
-      <div class="tile" data-testid="tile-objective"><span class="k">Objective</span><span class="v">{fmt(facts.objective ?? NaN, 4)}</span><span class="s">{facts.objectiveLabel ?? 'selected start'} · start {m.selectedStart ?? '?'}</span></div>
+      <div class="tile" data-testid="tile-objective"><span class="k">Objective</span><span class="v">{fmt(facts.objective ?? NaN, 4)}</span><span class="s">{facts.objectiveLabel ?? 'selected start'} · loss version {m.loss.version} · start {m.selectedStart ?? '?'}</span></div>
       <div class="tile"><span class="k">SSE</span><span class="v">{fmt(facts.sse ?? NaN, 4)}</span><span class="s">RMSE {fmt(facts.rmse ?? NaN, 3)}</span></div>
       <div class="tile" data-testid="tile-r2"><span class="k">R²</span><span class="v">{fmt(facts.r2 ?? NaN, 3)}</span><span class="s">KinOpt's R-squared (1 − SS_res/SS_tot)</span></div>
       <div class="tile" data-testid="tile-starts"><span class="k">Starts converged</span><span class="v">{facts.startsConverged}/{facts.starts}</span><span class="s">{facts.startsAccepted} accepted (converged, feasible{facts.hasKkt ? ', KKT passed' : ''})</span></div>
@@ -61,6 +85,7 @@
       {#if facts.reconstruction}<div class="tile"><span class="k">Reconstruction</span><span class="v" class:good={facts.reconstruction.passed === facts.reconstruction.total} class:badv={facts.reconstruction.passed < facts.reconstruction.total}>{facts.reconstruction.passed}/{facts.reconstruction.total}</span><span class="s">sites where Estimated is reproduced</span></div>{/if}
     {/if}
   </div>
+  {#each cautions as c}<p class="warn" data-testid="ov-caution">{c}</p>{/each}
   {#if facts && !facts.parameterOrderOk}
     <p class="warn" data-testid="ov-param-order">The α / β tables are not in the order KinOpt recorded (manifest.parameter_order_sha256 does not match): per-start weights cannot be trusted to line up.</p>
   {/if}
@@ -77,6 +102,25 @@
       <div><dt>time points</dt><dd>{facts.timePoints}</dd></div>
       <div><dt>knockout rows</dt><dd>{facts.knockouts ?? '—'}</dd></div>
     </dl>
+  {/if}
+  {#if m.licences || m.network}
+    <h2>Network and licences</h2>
+    <div class="model" data-testid="ov-licences">
+      {#if m.licences}<p>Licence: <b>{licenceText(m.licences)}</b></p>{#each m.licences.notes as n}<p>{n}</p>{/each}{/if}
+      {#if m.prior}<p>Prior ({m.prior.source}): <b>{licenceText(m.prior.licences)}</b></p>{/if}
+      {#if noRedistribution(bundle)}<p class="warn" data-testid="ov-no-redistribution">These licences do not allow redistribution. The bundle and exports from it contain edges of the network: check the licences before you share them.</p>{/if}
+      {#if m.network}
+        <p>{m.network.edgesUsed} edges used{m.network.edgesLeftOut.length ? `; edges left out: ${m.network.edgesLeftOut.map((e) => `${e.count} (${e.reason.replaceAll('_', ' ')})`).join(', ')}` : ''}. The sources’ scores are not used as weights.</p>
+        <ul>{#each m.network.sources as s}<li>{s.name} {s.version ?? ''}: {s.licence ?? 'licence unknown'}</li>{/each}</ul>
+      {/if}
+    </div>
+  {/if}
+  {#if lists.length || leftOut.length}
+    <h2>Left out of the fit</h2>
+    <div data-testid="ov-left-out">
+      {#each lists as l}<details open={l.items.length <= 10}><summary>{l.title} ({l.items.length})</summary><ul>{#each l.items as i}<li>{i}</li>{/each}</ul></details>{/each}
+      {#each leftOut as t}<details><summary>{t.title} ({t.rows.length})</summary><RawRows rows={t.rows} caption={t.title} /></details>{/each}
+    </div>
   {/if}
   {#if model}
     <h2>Model</h2>

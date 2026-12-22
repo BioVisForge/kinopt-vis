@@ -67,6 +67,43 @@ export interface InputMeta {
   description: string | null
 }
 
+export interface LicenceInfo {
+  licences: string[]
+  nonCommercial: boolean
+  noRedistribution: boolean
+  notes: string[]
+}
+
+/** The fitted loss. A bundle without the manifest field (schema 1.0) has version 1. */
+export interface LossInfo {
+  type: string | null
+  version: number
+  formula: string | null
+  /** false: derived from the configuration of a bundle without the field. */
+  declared: boolean
+}
+
+/** Kinases without data and what KinOpt did about them (schema 1.1). Sites are canonical ids. */
+export interface KinaseData {
+  fallback: string
+  withData: { kinase: string; gene: string | null }[]
+  without: { kinase: string; gene: string | null; lostSites: string[] }[]
+  conditionalSites: { site: string; lost: string[] }[]
+  sitesNotFitted: string[]
+  /** What the flag means, in KinOpt's words. */
+  conditionalNote: string
+}
+
+export interface NetworkInfo {
+  licences: LicenceInfo
+  sources: { name: string; version: string | null; licence: string | null; scoreKind: string | null }[]
+  edgesUsed: number
+  edgesLeftOut: { reason: string; count: number }[]
+  inputSha256: string
+  edgesSha256: string
+  storage: string
+}
+
 export interface BundleMeta {
   schemaVersion: string
   adapter: string
@@ -95,6 +132,18 @@ export interface BundleMeta {
   missing: Reasoned[]
   skipped: Reasoned[]
   warnings: { code: string | null; message: string }[]
+  loss: LossInfo
+  /** The rest is null or empty before schema 1.1. */
+  licences: LicenceInfo | null
+  kinaseData: KinaseData | null
+  network: NetworkInfo | null
+  values: { valueType: string; baseline: number | null; withoutBaseline: string[] } | null
+  time: { unit: string; count: number } | null
+  /** Input rows without a canonical id: listed, not fitted. */
+  unresolved: { table: string; input: string; status: string; reason: string | null }[]
+  prior: { source: string; strength: number; licences: LicenceInfo } | null
+  /** What the sign of a β means, in KinOpt's words. */
+  betaSign: string | null
 }
 
 /** verified: every check passed; unverified: opened on request despite integrity problems. */

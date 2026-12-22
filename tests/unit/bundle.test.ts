@@ -110,10 +110,11 @@ describe('warnings only', () => {
     const b = await LoadedBundle.open(zipSource('variants/noncore-missing-unlisted'))
     expect(b.warnings.join()).toMatch(/control_dag/)
   })
-  it('newer minor (1.1) with an extra table and column: opens with a notice', async () => {
-    const b = await LoadedBundle.open(zipSource('variants/newer-minor'))
+  it('newer minor (1.2) with an extra table and column: opens with a notice', async () => {
+    const b = await LoadedBundle.open(zipSource('1.1/newer-minor'))
+    expect(b.contract).toBe('1.1')
     expect(b.verifyState).toBe('verified')
-    expect(b.notices.join()).toMatch(/1\.1 is newer/)
+    expect(b.notices.join()).toMatch(/1\.2 is newer/)
     expect(b.unknownTables().map((f) => f.table)).toEqual(['future_table'])
     const m = await b.table('metrics')
     expect(m.columns.future_column).toBeDefined()
@@ -121,6 +122,12 @@ describe('warnings only', () => {
 })
 
 describe('hard refusals (no unverified open)', () => {
+  it('a bundle that says 1.1 but has only the fields of 1.0', async () => {
+    const e = (await refusal('variants/newer-minor')) as ContractError
+    expect(e.kind).toBe('invalid-manifest')
+    expect(e.message).toMatch(/schema 1\.1/)
+    expect(e.details.join()).toMatch(/loss|identifiers/)
+  })
   it('unsupported major 2.0', async () => {
     const e = await refusal('variants/schema-2')
     expect(e).toBeInstanceOf(ContractError)

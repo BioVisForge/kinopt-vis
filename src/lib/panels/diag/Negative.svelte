@@ -4,7 +4,6 @@
   import type { PanelProps } from '../types'
   import type { Table } from '../../model/types'
   import { bool, num, str } from '../../transforms/table'
-  import { siteLabel } from '../common'
   import Loading from '../Loading.svelte'
 
   let { bundle, report }: PanelProps = $props()
@@ -15,7 +14,7 @@
   const rows = $derived.by(() => {
     if (!t) return []
     const P = str(t, 'protein'), S = str(t, 'psite'), M = num(t, 'min_prediction'), N = num(t, 'negative_points'), G = bool(t, 'negative')
-    return Array.from({ length: t.rows }, (_, i) => ({ site: siteLabel(P[i]!, S[i]), min: Number.isFinite(M[i]) ? M[i] : null, points: N[i], negative: G[i] === true }))
+    return Array.from({ length: t.rows }, (_, i) => ({ site: bundle.names.site(P[i]!, S[i]), min: Number.isFinite(M[i]) ? M[i] : null, points: N[i], negative: G[i] === true }))
   })
   const shown = $derived([...rows].filter((r) => r.min !== null).sort((a, b) => Number(b.negative) - Number(a.negative) || a.min! - b.min!).slice(0, 60))
   $effect(() => {

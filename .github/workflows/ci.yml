@@ -111,3 +111,19 @@ jobs:
         run: |
           python tests/reference/compute_reference.py --out "$RUNNER_TEMP/scenarios.json"
           python tests/fixtures/compare_fixtures.py --json tests/reference/scenarios.json "$RUNNER_TEMP/scenarios.json"
+
+  fixtures-1-1:
+    name: Bundle 1.1 fixtures match pinned KinOpt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.13' }
+      - run: pip install -r tests/requirements-fixtures-1.1.txt
+      - name: Regenerate the 1.1 fixtures and the what-if reference with KinOpt and compare them with the committed ones
+        env: { OMP_NUM_THREADS: '1', OPENBLAS_NUM_THREADS: '1', MKL_NUM_THREADS: '1' }
+        run: |
+          python tests/fixtures/make_fixtures_11.py --out "$RUNNER_TEMP/regen"
+          python tests/fixtures/compare_fixtures.py tests/fixtures/1.1 "$RUNNER_TEMP/regen"
+          python tests/reference/compute_reference.py --bundle tests/fixtures/1.1/limits.kinopt.zip --out "$RUNNER_TEMP/scenarios-1.1.json"
+          python tests/fixtures/compare_fixtures.py --json tests/reference/scenarios-1.1.json "$RUNNER_TEMP/scenarios-1.1.json"

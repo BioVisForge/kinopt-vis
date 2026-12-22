@@ -3,7 +3,6 @@
   import type { PanelProps } from '../types'
   import type { Table } from '../../model/types'
   import { bool, num, str } from '../../transforms/table'
-  import { siteLabel } from '../common'
   import Loading from '../Loading.svelte'
   import Tolerance from './Tolerance.svelte'
   import type { TolRow } from './tolerance'
@@ -16,7 +15,7 @@
   const rows = $derived.by<TolRow[]>(() => {
     if (!t) return []
     const P = str(t, 'protein'), S = str(t, 'psite'), E = num(t, 'max_abs_error'), T = num(t, 'tolerance'), R = bool(t, 'reproduced')
-    return Array.from({ length: t.rows }, (_, i) => ({ group: 'max |reconstructed − estimated| per site', label: siteLabel(P[i]!, S[i]), residual: Number.isFinite(E[i]) ? E[i] : NaN, tolerance: T[i], passed: R[i] === true }))
+    return Array.from({ length: t.rows }, (_, i) => ({ group: 'max |reconstructed − estimated| per site', label: bundle.names.site(P[i]!, S[i]), residual: Number.isFinite(E[i]) ? E[i] : NaN, tolerance: T[i], passed: R[i] === true }))
   })
   $effect(() => {
     report.rows = rows.map((r) => ({ site: r.label, max_abs_error: Number.isFinite(r.residual) ? r.residual : null, tolerance: r.tolerance, reproduced: r.passed }))

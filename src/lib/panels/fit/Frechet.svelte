@@ -4,7 +4,6 @@
   import type { PanelProps } from '../types'
   import type { Table } from '../../model/types'
   import { bool, num, str } from '../../transforms/table'
-  import { siteLabel } from '../common'
   import Loading from '../Loading.svelte'
 
   let { bundle, report }: PanelProps = $props()
@@ -17,7 +16,7 @@
   const rows = $derived.by(() => {
     if (!t) return []
     const P = str(t, 'protein'), S = str(t, 'psite'), F = num(t, 'frechet'), B = str(t, 'frechet_bucket'), H = bool(t, 'has_nan'), R = num(t, 'frechet_rank')
-    return Array.from({ length: t.rows }, (_, i) => ({ site: siteLabel(P[i]!, S[i]), frechet: Number.isFinite(F[i]) ? F[i] : null, bucket: bucketName(B[i]), bucketId: B[i] ?? 'no value', hasNan: H[i] === true, rank: Number.isFinite(R[i]) ? R[i] : null }))
+    return Array.from({ length: t.rows }, (_, i) => ({ site: bundle.names.site(P[i]!, S[i]), frechet: Number.isFinite(F[i]) ? F[i] : null, bucket: bucketName(B[i]), bucketId: B[i] ?? 'no value', hasNan: H[i] === true, rank: Number.isFinite(R[i]) ? R[i] : null }))
   })
   const shown = $derived(rows.filter((r) => r.frechet !== null).sort((a, b) => b.frechet! - a.frechet!).slice(0, 60))
   const buckets = $derived([...new Set(rows.map((r) => r.bucket))])

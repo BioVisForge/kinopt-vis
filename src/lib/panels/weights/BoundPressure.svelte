@@ -14,7 +14,7 @@
   const rows = $derived.by(() => {
     if (!t) return []
     const K = str(t, 'kinase'), N = num(t, 'n_beta_sites'), L = num(t, 'n_beta_at_lower'), U = num(t, 'n_beta_at_upper'), F = num(t, 'frac_beta_at_bound')
-    return Array.from({ length: t.rows }, (_, i) => ({ kinase: K[i]!, n: N[i], lower: L[i], upper: U[i], inside: N[i] - L[i] - U[i], frac: F[i] })).sort((a, b) => b.frac - a.frac || b.n - a.n)
+    return Array.from({ length: t.rows }, (_, i) => ({ kinase: bundle.names.protein(K[i]!), n: N[i], lower: L[i], upper: U[i], inside: N[i] - L[i] - U[i], frac: F[i] })).sort((a, b) => b.frac - a.frac || b.n - a.n)
   })
   const stacked = $derived(rows.flatMap((r) => [{ kinase: r.kinase, part: 'at lower bound', n: r.lower }, { kinase: r.kinase, part: 'at upper bound', n: r.upper }, { kinase: r.kinase, part: 'inside', n: r.inside }]))
   $effect(() => {

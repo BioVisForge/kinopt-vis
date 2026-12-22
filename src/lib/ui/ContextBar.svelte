@@ -1,16 +1,16 @@
 <script lang="ts">
   import { app } from './state.svelte'
-  import type { SiteOption } from '../panels/common'
+  import type { KinaseOption, SiteOption } from '../panels/common'
 
   /**
    * Global site / kinase selector: drives every dependent panel and the URL hash.
    * Adapted from phoskintime-vis src/lib/ui/ContextBar.svelte (protein / psite / layer → site / kinase; see NOTICE).
    */
-  let { sites, kinases }: { sites: SiteOption[]; kinases: string[] } = $props()
+  let { sites, kinases }: { sites: SiteOption[]; kinases: KinaseOption[] } = $props()
   let query = $state('')
   let open = $state(false)
   let active = $state(0)
-  const matches = $derived((query ? sites.filter((s) => s.label.toLowerCase().includes(query.toLowerCase())) : sites).slice(0, 80))
+  const matches = $derived((query ? sites.filter((s) => `${s.label} ${s.protein}`.toLowerCase().includes(query.toLowerCase())) : sites).slice(0, 80))
   const current = $derived(sites.find((s) => s.key === app.ctx.site) ?? sites[0])
   function choose(s: SiteOption) {
     app.setCtx('site', s.key)
@@ -40,13 +40,13 @@
     {#if open && matches.length}
       <ul id="ctx-site-list" role="listbox" aria-label="Sites">
         {#each matches as s, i}
-          <li id={optId(s)} role="option" aria-selected={i === active} class:sel={i === active} onmousedown={() => choose(s)} onkeydown={() => {}}>{s.label}</li>
+          <li id={optId(s)} role="option" aria-selected={i === active} class:sel={i === active} title={s.protein} onmousedown={() => choose(s)} onkeydown={() => {}}>{s.label}</li>
         {/each}
       </ul>
     {/if}
     <span class="current" data-testid="ctx-current">{current?.label ?? ''}</span>
   </div>
-  <label>Kinase <select value={app.ctx.kinase ?? kinases[0] ?? ''} onchange={(e) => app.setCtx('kinase', e.currentTarget.value || null)} data-testid="ctx-kinase" disabled={!kinases.length}>{#each kinases as k}<option value={k}>{k}</option>{/each}</select></label>
+  <label>Kinase <select value={app.ctx.kinase ?? kinases[0]?.id ?? ''} onchange={(e) => app.setCtx('kinase', e.currentTarget.value || null)} data-testid="ctx-kinase" disabled={!kinases.length}>{#each kinases as k (k.id)}<option value={k.id} title={k.id}>{k.label}</option>{/each}</select></label>
 </div>
 
 <style>

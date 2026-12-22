@@ -5,7 +5,7 @@
   import type { PanelProps } from '../types'
   import type { Table } from '../../model/types'
   import { bool, num, str } from '../../transforms/table'
-  import { siteLabel, siteKey, fmt } from '../common'
+  import { siteKey, fmt } from '../common'
   import { app } from '../../ui/state.svelte'
   import { usePanelState } from '../../ui/panelState'
   import Loading from '../Loading.svelte'
@@ -21,7 +21,7 @@
   const rows = $derived.by(() => {
     if (!t) return []
     const P = str(t, 'protein'), S = str(t, 'psite'), O = num(t, 'obs_auc_abs'), R = num(t, 'pred_auc_abs'), D = num(t, 'perp_dist'), IB = bool(t, 'in_band'), L = bool(t, 'labelled'), OFF = num(t, 'band_offset')
-    return Array.from({ length: t.rows }, (_, i) => ({ site: siteLabel(P[i]!, S[i]), key: siteKey(P[i]!, S[i]), obs: O[i], pred: R[i], perp: D[i], inBand: IB[i], labelled: L[i] === true, offset: OFF[i] })).filter((r) => Number.isFinite(r.obs) && Number.isFinite(r.pred))
+    return Array.from({ length: t.rows }, (_, i) => ({ site: bundle.names.site(P[i]!, S[i]), key: siteKey(P[i]!, S[i]), obs: O[i], pred: R[i], perp: D[i], inBand: IB[i], labelled: L[i] === true, offset: OFF[i] })).filter((r) => Number.isFinite(r.obs) && Number.isFinite(r.pred))
   })
   const offset = $derived(rows.find((r) => Number.isFinite(r.offset))?.offset ?? NaN)
   const lo = $derived(Math.min(0, ...rows.map((r) => Math.min(r.obs, r.pred))))

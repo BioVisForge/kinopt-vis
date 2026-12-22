@@ -22,13 +22,13 @@
   const k = $derived(currentKinase(kinases, app.ctx.kinase))
   const rows = $derived(all.filter((r) => r.kinase === k).map((r) => ({ ...r, status: !r.hasSeries ? 'no series' : r.atBound ? 'β at a bound' : 'β inside bounds', lbl: `β ${r.beta === null ? '—' : fmt(r.beta, 3)}` })))
   $effect(() => {
-    report.rows = all.filter((r) => r.kinase === k).map((r) => ({ kinase: r.kinase, component: r.component, beta: r.beta, beta_at_bound: r.atBound, has_timeseries: r.hasSeries, site_auc_abs: r.siteAuc, importance: r.importance, importance_share: r.share }))
-    report.notes = [`Components of ${k}: the share of the activity’s |AUC| each contributes (importance_share), with its β. Choose the kinase in the context bar.`]
+    report.rows = all.filter((r) => r.kinase === k).map((r) => ({ kinase: bundle.names.protein(r.kinase), component: r.component, beta: r.beta, beta_at_bound: r.atBound, has_timeseries: r.hasSeries, site_auc_abs: r.siteAuc, importance: r.importance, importance_share: r.share }))
+    report.notes = [`Components of ${bundle.names.protein(k)}: the share of the activity’s |AUC| each contributes (importance_share), with its β. Choose the kinase in the context bar.`]
   })
 </script>
 
 {#if !t}<Loading />{:else}
-  <Plot height={Math.max(120, 26 * rows.length + 60)} grid x={{ label: `Importance share of ${k}’s activity`, domain: [0, 1.1] }} y={{ type: 'band', label: '', domain: rows.map((r) => r.component) }} color={{ scheme: { 'β inside bounds': '#0072B2', 'β at a bound': '#D55E00', 'no series': '#999999' }, legend: true }}>
+  <Plot height={Math.max(120, 26 * rows.length + 60)} grid x={{ label: `Importance share of ${bundle.names.protein(k)}’s activity`, domain: [0, 1.1] }} y={{ type: 'band', label: '', domain: rows.map((r) => r.component) }} color={{ scheme: { 'β inside bounds': '#0072B2', 'β at a bound': '#D55E00', 'no series': '#999999' }, legend: true }}>
     <BarX data={rows.filter((r) => r.share !== null)} x="share" y="component" fill="status" />
     <RuleX data={[0]} stroke="var(--kov-ink-2)" />
     <Text data={rows} x={(r: any) => r.share ?? 0} y="component" text="lbl" dx={6} textAnchor="start" fontSize={10} />

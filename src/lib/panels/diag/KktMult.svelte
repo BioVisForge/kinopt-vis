@@ -19,7 +19,7 @@
   const rows = $derived.by(() => {
     if (!t) return []
     const K = str(t, 'kind'), I = num(t, 'index'), L = str(t, 'label'), V = num(t, 'value')
-    return Array.from({ length: t.rows }, (_, i) => ({ kind: K[i]!, index: I[i], label: `${L[i]} (${K[i]})`, value: V[i] }))
+    return Array.from({ length: t.rows }, (_, i) => ({ kind: K[i]!, index: I[i], label: `${bundle.names.text(L[i]!)} (${K[i]})`, value: V[i] }))
   })
   const shown = $derived([...rows].sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, top))
   $effect(() => {

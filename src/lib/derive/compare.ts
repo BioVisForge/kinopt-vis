@@ -6,8 +6,10 @@
 import type { LoadedBundle } from '../model/bundle'
 import { alignParameters, type Alignment, type ParamDelta } from '../transforms/compare'
 import { bool, num, str } from '../transforms/table'
+import { CONDITIONAL_MARK } from '../model/names'
 import { loadSitePoints } from './sites'
-import { siteKey, siteLabel } from '../panels/common'
+import { siteKey } from '../panels/common'
+import { bundleLicences, lossIssue, lossText, noRedistribution, sameLoss } from './notes'
 
 export interface RunInfo {
   label: string
@@ -20,6 +22,8 @@ export interface RunInfo {
   config: string
   verified: boolean
   selectedStart: number | null
+  loss: string
+  licences: string | null
 }
 
 export interface PairRow {
@@ -32,6 +36,12 @@ export interface PairRow {
 export interface Comparison {
   a: RunInfo
   b: RunInfo
+  /** Objective values may be compared (same loss type and version). */
+  sameLoss: boolean
+  /** What limits this comparison. */
+  notes: string[]
+  /** Ids of the paired weights, by label (runs with ids only). */
+  weightIds: Map<string, string>
   sameConfig: boolean
   configDiff: { key: string; a: string; b: string }[]
   params: Alignment<ParamDelta>
@@ -55,6 +65,8 @@ const info = (b: LoadedBundle): RunInfo => ({
   config: b.meta.configSha256,
   verified: b.verified,
   selectedStart: b.meta.selectedStart,
+  loss: lossText(b.meta.loss),
+  licences: bundleLicences(b),
 })
 const v = (x: number) => (Number.isFinite(x) ? x : null)
 const d = (a: number | null, b: number | null) => (a !== null && b !== null ? b - a : null)
@@ -62,8 +74,8 @@ const d = (a: number | null, b: number | null) => (a !== null && b !== null ? b 
 async function paramValues(b: LoadedBundle) {
   const [ew, rw] = await Promise.all([b.table('edge_weights'), b.table('regulator_weights')])
   return [
-    ...Array.from({ length: ew.rows }, (_, i) => ({ name: `α ${siteLabel(str(ew, 'protein')[i]!, str(ew, 'psite')[i])} ← ${str(ew, 'kinase')[i]}`, value: num(ew, 'alpha')[i], group: 'alpha' })),
-    ...Array.from({ length: rw.rows }, (_, i) => ({ name: `β ${str(rw, 'kinase')[i]} ${str(rw, 'component')[i] ?? '(protein)'}`, value: num(rw, 'beta')[i], group: 'beta' })),
+    ...Array.from({ length: ew.rows }, (_, i) => ({ name: `α ${str(ew, 'protein')[i]} ${str(ew, 'psite')[i] ?? '(protein)'} ← ${str(ew, 'kinase')[i]}`, label: `α ${b.names.site(str(ew, 'protein')[i]!, str(ew, 'psite')[i], true)} ← ${b.names.protein(str(ew, 'kinase')[i]!)}`, value: num(ew, 'alpha')[i], group: 'alpha' })),
+    ...Array.from({ length: rw.rows }, (_, i) => ({ name: `β ${str(rw, 'kinase')[i]} ${str(rw, 'component')[i] ?? '(protein)'}`, label: `β ${b.names.protein(str(rw, 'kinase')[i]!)} ${str(rw, 'component')[i] ?? '(protein)'}`, value: num(rw, 'beta')[i], group: 'beta' })),
   ]
 }
 
@@ -85,7 +97,27 @@ async function passCount(b: LoadedBundle, table: string): Promise<string> {
 
 export async function compareRuns(A: LoadedBundle, B: LoadedBundle): Promise<Comparison> {
   const [pa, pb, sa, sb] = await Promise.all([paramValues(A), paramValues(B), loadSitePoints(A), loadSitePoints(B)])
-  const params = alignParameters(pa, pb, A.meta.parameterOrderSha256, B.meta.parameterOrderSha256)
+  // paired by id; labels are put in afterwards (a symbol can differ between runs, or name two proteins)
+  const byId = alignParameters(pa, pb, A.meta.parameterOrderSha256, B.meta.parameterOrderSha256)
+  const la = new Map(pa.map((p) => [p.name, p.label])), lb = new Map(pb.map((p) => [p.name, p.label]))
+  const labelOf = (id: string) => {
+    const a = la.get(id), b = lb.get(id)
+    // conditional in either run: keep the mark
+    return a && b && b.includes(CONDITIONAL_MARK) && !a.includes(CONDITIONAL_MARK) ? a.replace(' ← ', `${CONDITIONAL_MARK} ← `) : (a ?? b ?? id)
+  }
+  const params = { ...byId, pairs: byId.pairs.map((p) => ({ ...p, name: labelOf(p.name) })), onlyA: byId.onlyA.map(labelOf), onlyB: byId.onlyB.map(labelOf) }
+  const hasIds = A.names.hasIds || B.names.hasIds
+  const weightIds = new Map(hasIds ? [...la.keys(), ...lb.keys()].map((id) => [labelOf(id), id]) : [])
+  const same = sameLoss(A.meta.loss, B.meta.loss)
+  const notes: string[] = []
+  if (A.names.hasIds !== B.names.hasIds) notes.push('One run names proteins by UniProt accession (bundle schema 1.1), the other by the names of its input (1.0). Rows are paired by these identifiers, so weights, fits and knockouts that belong together may appear as “only in A” and “only in B”.')
+  if (!same) notes.push(`The runs used a different loss (A: ${lossText(A.meta.loss)}; B: ${lossText(B.meta.loss)}): their objective values are not comparable, and no difference is given.`)
+  for (const [run, b] of [['A', A], ['B', B]] as const) {
+    const issue = lossIssue(b)
+    if (issue) notes.push(`Run ${run}: ${issue}`)
+    if (b.meta.kinaseData?.conditionalSites.length) notes.push(`Run ${run}: the α of ${b.meta.kinaseData.conditionalSites.length} site(s) are conditional (†): kinases without data were dropped.`)
+    if (noRedistribution(b)) notes.push(`Run ${run}: the licences of its network or prior do not allow redistribution; check them before you share a download.`)
+  }
   const ia = new Map(sa.map((p) => [`${p.key}@${p.time}`, p])), ib = new Map(sb.map((p) => [`${p.key}@${p.time}`, p]))
   const fit = pair(ia, ib, (p) => p.est).map((r) => {
     const p = ia.get(r.key) ?? ib.get(r.key)!
@@ -96,11 +128,11 @@ export async function compareRuns(A: LoadedBundle, B: LoadedBundle): Promise<Com
     return new Map(str(t, 'metric').map((m, i) => [m!, v(num(t, 'value')[i])]))
   }
   const [ma, mb] = await Promise.all([metricMap(A), metricMap(B)])
-  const metrics = pair(ma, mb, (x) => x).filter((r) => r.a !== null || r.b !== null).map((r) => ({ ...r, metric: r.key }))
+  const metrics = pair(ma, mb, (x) => x).filter((r) => r.a !== null || r.b !== null).map((r) => ({ ...r, metric: r.key, delta: !same && /^objective/i.test(r.key) ? null : r.delta }))
   const koMap = async (b: LoadedBundle) => {
     if (!b.hasTable('knockouts')) return new Map<string, { site: string; kinase: string; v: number | null }>()
     const t = await b.table('knockouts')
-    return new Map(Array.from({ length: t.rows }, (_, i) => [`${siteKey(str(t, 'protein')[i]!, str(t, 'psite')[i])}|${str(t, 'kinase')[i]}`, { site: siteLabel(str(t, 'protein')[i]!, str(t, 'psite')[i]), kinase: str(t, 'kinase')[i]!, v: v(num(t, 'delta_auc_abs')[i]) }]))
+    return new Map(Array.from({ length: t.rows }, (_, i) => [`${siteKey(str(t, 'protein')[i]!, str(t, 'psite')[i])}|${str(t, 'kinase')[i]}`, { site: b.names.site(str(t, 'protein')[i]!, str(t, 'psite')[i]), kinase: b.names.protein(str(t, 'kinase')[i]!), v: v(num(t, 'delta_auc_abs')[i]) }]))
   }
   const [ka, kb] = await Promise.all([koMap(A), koMap(B)])
   const knockouts = pair(ka, kb, (x) => x.v).map((r) => ({ ...r, site: (ka.get(r.key) ?? kb.get(r.key))!.site, kinase: (ka.get(r.key) ?? kb.get(r.key))!.kinase }))
@@ -116,10 +148,13 @@ export async function compareRuns(A: LoadedBundle, B: LoadedBundle): Promise<Com
   ]
   const ca = A.meta.config, cb = B.meta.config
   const configDiff = [...new Set([...Object.keys(ca), ...Object.keys(cb)])].sort().filter((k) => JSON.stringify(ca[k]) !== JSON.stringify(cb[k])).map((k) => ({ key: k, a: JSON.stringify(ca[k]) ?? '—', b: JSON.stringify(cb[k]) ?? '—' }))
-  const sitesA = new Set(sa.map((p) => p.site)), sitesB = new Set(sb.map((p) => p.site))
+  const sitesA = new Map(sa.map((p) => [p.key, p.site])), sitesB = new Map(sb.map((p) => [p.key, p.site]))
   return {
     a: info(A),
     b: info(B),
+    sameLoss: same,
+    notes,
+    weightIds,
     sameConfig: A.meta.configSha256 === B.meta.configSha256,
     configDiff,
     params,
@@ -128,7 +163,7 @@ export async function compareRuns(A: LoadedBundle, B: LoadedBundle): Promise<Com
     knockouts,
     objectives,
     checks,
-    sitesOnlyA: [...sitesA].filter((s) => !sitesB.has(s)),
-    sitesOnlyB: [...sitesB].filter((s) => !sitesA.has(s)),
+    sitesOnlyA: [...sitesA].filter(([k]) => !sitesB.has(k)).map(([, s]) => s),
+    sitesOnlyB: [...sitesB].filter(([k]) => !sitesA.has(k)).map(([, s]) => s),
   }
 }

@@ -22,7 +22,7 @@
   const bv = $derived((b ?? []).map((r) => r.beta))
   const bounds = $derived(b?.length ? [b[0].lower, b[0].upper] : [])
   $effect(() => {
-    report.rows = [...(a ?? []).map((r) => ({ family: 'alpha', name: `${r.site} ← ${r.kinase}`, value: r.alpha })), ...(b ?? []).map((r) => ({ family: 'beta', name: `${r.kinase} ${r.component}`, value: r.beta }))]
+    report.rows = [...(a ?? []).map((r) => ({ family: 'alpha', name: `${r.site} ← ${r.kinase}`, value: r.alpha, ...bundle.names.idColumn(`${r.protein} ${r.psite ?? '(protein)'} ${r.kinaseId}`) })), ...(b ?? []).map((r) => ({ family: 'beta', name: `${r.kinase} ${r.component}`, value: r.beta, ...bundle.names.idColumn(`${r.kinaseId} ${r.component}`) }))]
     report.notes = [`α lives in [0, 1] and β in [${bounds.join(', ')}], so each has its own axis (KinOpt’s fit analysis drew both on one). ECDF: share of values ≤ x; dots on the axis: every value.`]
   })
 </script>

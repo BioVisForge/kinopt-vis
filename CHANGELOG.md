@@ -3,6 +3,30 @@
 All notable changes to kinopt-vis. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.12.0] - Unreleased
+
+The version jumps from 0.2.0 to 0.12.0 to match KinOpt 0.12.0, whose run bundles it reads. There are no versions in
+between.
+
+### Added
+
+- Run bundles of schema 1.1 (KinOpt 0.12.0), checked against their own contract. Bundles of schema 1.0 still open.
+- Gene symbols instead of UniProt accessions in plots, menus and tables. Data files carry the ids as well. Two proteins
+  with the same symbol are told apart by their accession; a protein without a symbol keeps its accession.
+- Conditional α, of sites that lost a kinase without data, are marked with † on screen and in exports.
+- Overview: licences and sources of the network, what was left out of the fit (kinases without data, unused edges,
+  inputs without an identifier, series without a baseline), and the prior on α if there is one.
+- Exports name the network's licences and warn if they do not allow redistribution.
+- A notice on runs fitted with version 1 of the weighted loss (KinOpt 0.11 and older): check this fit (KinOpt's known
+  issue KO1).
+
+### Changed
+
+- The loss type and version are shown beside objectives. A comparison gives no objective difference for runs with
+  different losses.
+- "Dominant kinase across starts" uses the near-best starts instead of all accepted ones: an accepted start can have a
+  clearly worse fit, and its dominant kinase then says nothing about what the data determine.
+
 ## [0.2.0] - 2026-12-01
 
 ### Added

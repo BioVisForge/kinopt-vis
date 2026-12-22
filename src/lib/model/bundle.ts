@@ -7,6 +7,7 @@ import { decodeTable } from '../workers/client'
 import type { DataSource } from '../sources/types'
 import { enqueueRender } from '../ui/renderQueue'
 import { spanAsync } from '../perf/spans'
+import { loadNames, Names } from './names'
 import type { BundleMeta, FileCheck, FileEntry, NpyArray, Problem, Table, VerifyState } from './types'
 
 /**
@@ -112,6 +113,8 @@ export class LoadedBundle {
   readonly problems: Problem[]
   readonly checks: FileCheck[]
   readonly verifyState: VerifyState
+  /** Display names (gene symbols) of the ids in the tables. */
+  names = new Names()
 
   constructor(readonly source: DataSource, ins: Inspection) {
     this.meta = ins.meta
@@ -131,7 +134,14 @@ export class LoadedBundle {
   static async open(source: DataSource, opts: { unverified?: boolean; onProgress?: (done: number, total: number) => void } = {}): Promise<LoadedBundle> {
     const ins = await inspectBundle(source, opts.onProgress)
     if (ins.problems.length && !opts.unverified) throw new BundleRefused(source.label, ins.problems)
-    return new LoadedBundle(source, ins)
+    const b = new LoadedBundle(source, ins)
+    // labels need the names at once, so they are read before the bundle is shown. An unverified bundle may hold tables
+    // that cannot be read: it then keeps the ids as labels.
+    b.names = await loadNames(b, (t) => b.tableRaw(t)).catch((e) => {
+      if (b.verified) throw e
+      return new Names()
+    })
+    return b
   }
 
   get label(): string {

@@ -48,16 +48,18 @@ export function parseSettings(text: string): Partial<TikzOptions> | null {
   }
 }
 
-export function tikzFiles(models: PlotModel[], t: Pick<ExportTarget, 'id' | 'title' | 'caption' | 'report'>, options: TikzOptions, preset: TikzPreset | undefined, prov: Provenance, rows: Record<string, unknown>[] = []): Record<string, string | Uint8Array> {
+export function tikzFiles(models: PlotModel[], t: Pick<ExportTarget, 'id' | 'title' | 'caption' | 'report' | 'notes' | 'prepareRows'>, options: TikzOptions, preset: TikzPreset | undefined, prov: Provenance, rows: Record<string, unknown>[] = []): Record<string, string | Uint8Array> {
   const stem = stemOf(t.id)
   const fig = buildFigure(models, options, preset, stem, t.title)
-  const { layout, emitted, notes } = fig
+  const { layout, emitted } = fig
+  const notes = [...(t.notes ?? []), ...fig.notes]
   const header = [
     ...(prov.unverified ? ['% UNVERIFIED: a source bundle failed its integrity checks and was opened unverified'] : []),
     `% kinopt-vis PGFPlots export: ${t.title}`,
     `% panel_id: ${prov.panelId}`,
     `% bundle_id: ${prov.bundleIds.join(' vs ')}`,
     `% producer: ${prov.commits.join(' vs ')}`,
+    ...(prov.licences ? [`% network_licence: ${prov.licences}`] : []),
     `% viewer_version: ${prov.viewerVersion}`,
     `% export_date: ${prov.exportDate}`,
     `% size: ${layout.width.toFixed(1)} mm x ${layout.height.toFixed(1)} mm (${options.target}, ${layout.orientation}); fonts title ${layout.fonts.title}, labels ${layout.fonts.label}, ticks ${layout.fonts.tick}, legend ${layout.fonts.legend} pt`,
@@ -96,7 +98,7 @@ In the text:
     'layout.json': JSON.stringify(layout),
     ...emitted.files,
   }
-  const data = t.report?.rows.length ? t.report.rows : rows
+  const data = (t.prepareRows ?? ((x) => x))(t.report?.rows.length ? t.report.rows : rows)
   if (data.length) files[`data/${stem}.csv`] = toCsv(data, Object.keys(data[0]))
   return files
 }

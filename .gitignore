@@ -173,3 +173,4 @@ __pycache__/
 # committed test fixtures: synthetic bundles written by KinOpt (tests/fixtures/SOURCE.md)
 !tests/fixtures/*.kinopt.zip
 !tests/fixtures/variants/*.kinopt.zip
+!tests/fixtures/1.1/*.kinopt.zip

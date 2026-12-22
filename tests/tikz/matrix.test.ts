@@ -12,7 +12,7 @@ import { zipSource } from '../unit/helpers'
 
 const IN = resolve('test-results/tikz')
 const OUT = resolve('test-results/tikz-matrix')
-const BUNDLES = ['synthetic', 'synthetic-clip', 'synthetic-softplus']
+const BUNDLES = ['synthetic', 'synthetic-clip', 'synthetic-softplus', '1.1/limits']
 const targets = Object.keys(TARGETS) as TargetName[]
 const prov = { bundleIds: ['kopt-test'], commits: ['KinOpt test'], panelId: '', viewerVersion: 'test', exportDate: 'test' }
 
@@ -41,11 +41,11 @@ const PROBES: Record<string, (b: LoadedBundle, m: PlotModel[]) => Promise<[numbe
   },
   'ctl-load': async (b, m) => {
     const t = await b.table('kinase_load')
-    const K = str(t, 'kinase')
+    const K = str(t, 'kinase').map((k) => b.names.protein(k!))
     const L = num(t, 'total_load_auc_abs')
     const cats = m[0].y.categories!
     // the end of the bar: (value, row ± half bar width)
-    return [...L.keys()].filter((i) => Number.isFinite(L[i]) && L[i] !== 0 && cats.includes(K[i]!)).slice(0, 3).map((i) => [L[i], cats.indexOf(K[i]!) - 0.4])
+    return [...L.keys()].filter((i) => Number.isFinite(L[i]) && L[i] !== 0 && cats.includes(K[i])).slice(0, 3).map((i) => [L[i], cats.indexOf(K[i]) - 0.4])
   },
   'ctl-breadth-load': async (b) => {
     const t = await b.table('kinase_load')

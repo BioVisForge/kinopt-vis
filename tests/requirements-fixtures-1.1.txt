@@ -1,0 +1,4 @@
+# Python needed to regenerate the bundle 1.1 fixtures (tests/fixtures/make_fixtures_11.py): the KinOpt release that
+# contracts/kinopt/1.1 is vendored from.
+kinopt==0.12.0
+pyarrow==24.0.0
