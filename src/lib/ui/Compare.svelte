@@ -77,6 +77,7 @@
   {#if cmp}
     <div data-testid="compare-ready">
       {#if !cmp.a.verified || !cmp.b.verified}<p class="err">A compared bundle is UNVERIFIED; the downloads say so.</p>{/if}
+      {#each cmp.notes as n}<p class="warn" data-testid="compare-note">{n}</p>{/each}
       <section class="box">
         <h3>Runs</h3>
         <table class="tbl" data-testid="compare-runs">
@@ -86,6 +87,8 @@
             <tr><th scope="row">KinOpt</th><td>{cmp.a.kinopt}</td><td>{cmp.b.kinopt}</td></tr>
             <tr><th scope="row">prediction transform</th><td>{cmp.a.transform}</td><td>{cmp.b.transform}</td></tr>
             <tr><th scope="row">method / starts</th><td>{cmp.a.method} / {cmp.a.nStarts}</td><td>{cmp.b.method} / {cmp.b.nStarts}</td></tr>
+            <tr><th scope="row">loss</th><td>{cmp.a.loss}</td><td>{cmp.b.loss}</td></tr>
+            {#if cmp.a.licences || cmp.b.licences}<tr><th scope="row">network licence</th><td>{cmp.a.licences ?? 'not recorded'}</td><td>{cmp.b.licences ?? 'not recorded'}</td></tr>{/if}
             <tr><th scope="row">selected start</th><td>{cmp.a.selectedStart}</td><td>{cmp.b.selectedStart}</td></tr>
             {#each cmp.checks as c}<tr><th scope="row">{c.check}</th><td>{c.a}</td><td>{c.b}</td></tr>{/each}
             <tr><th scope="row">weights paired</th><td colspan="2">{cmp.params.mode}: {cmp.params.reason}{cmp.params.onlyA.length || cmp.params.onlyB.length ? ` Only in A: ${cmp.params.onlyA.join(', ') || 'none'}; only in B: ${cmp.params.onlyB.join(', ') || 'none'}.` : ''}</td></tr>
@@ -102,11 +105,13 @@
       </section>
       <section class="box">
         <h3>Objective by start</h3>
+        {#if !cmp.sameObjective}<p class="hint" data-testid="compare-no-objective">Not drawn: the runs used different losses or priors, so their objectives are not on one scale. Each run’s own objectives are under Starts &amp; identifiability.</p>{:else}
         <div data-figure="objectives">
           <Plot height={220} grid inset={10} x={{ type: 'band', label: '', domain: ['A', 'B'] }} y={{ label: 'Final objective', tickFormat: fineTick(cmp.objectives.map((o) => o.objective)) }} color={{ scheme: { accepted: '#009E73', 'not accepted': '#D55E00' }, legend: true }}>
             <Dot data={cmp.objectives} x="run" y="objective" fill={(d: any) => (d.accepted ? 'accepted' : 'not accepted')} r={(d: any) => (d.selected ? 7 : 4)} />
           </Plot>
         </div>
+        {/if}
       </section>
       <section class="box">
         <h3>Weights: A vs B</h3>
@@ -160,5 +165,6 @@
   .tbl th, .tbl td { padding: 3px 10px; text-align: left; border-bottom: 1px solid var(--kov-border); overflow-wrap: anywhere; }
   .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .hint { font-size: var(--kov-text-xs); color: var(--kov-ink-2); }
+  .warn { background: var(--kov-warn-bg); color: var(--kov-warn-ink); padding: 6px 10px; border-radius: 6px; margin: 4px 0; font-size: var(--kov-text-sm); }
   .err { color: var(--kov-bad-ink); }
 </style>

@@ -31,7 +31,7 @@
 </script>
 
 {#if !pts}<Loading />{:else}
-  <label>Show <select bind:value={scope}><option value="site">selected site</option><option value="protein">all sites of {protein}</option></select></label>
+  <label>Show <select bind:value={scope}><option value="site">selected site</option><option value="protein">all sites of {bundle.names.protein(protein)}</option></select></label>
   <label>Time axis <select bind:value={scale}><option value="symlog">symlog</option><option value="linear">linear</option></select></label>
   <Plot zoom="fit" height={260} grid {x} y={{ label: 'Level (as fitted)' }} color={{ legend: rows.some((r) => r.key !== key) }}>
     <Line data={rows.filter((r) => r.obs !== null)} x="time" y="obs" z="site" stroke={scope === 'site' ? 'var(--kov-ink)' : 'site'} strokeDasharray="5 3" />

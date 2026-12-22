@@ -18,7 +18,7 @@ const MATH: Record<string, string> = {
   'μ': '\\mu', 'σ': '\\sigma', 'Δ': '\\Delta', 'δ': '\\delta', 'α': '\\alpha', 'β': '\\beta', 'γ': '\\gamma', 'θ': '\\theta', 'λ': '\\lambda', 'π': '\\pi', 'τ': '\\tau', 'ω': '\\omega', 'χ': '\\chi', 'Σ': '\\Sigma', 'ε': '\\varepsilon', 'ρ': '\\rho', 'ν': '\\nu', 'κ': '\\kappa', 'φ': '\\varphi',
   '±': '\\pm', '−': '-', '×': '\\times', '·': '\\cdot', '≤': '\\leq', '≥': '\\geq', '→': '\\to', '←': '\\leftarrow', '≈': '\\approx', '≠': '\\neq', '∞': '\\infty', '‖': '\\|', '√': '\\surd', '∑': '\\sum', '²': '{}^{2}', '³': '{}^{3}', '¹': '{}^{1}', '⁰': '{}^{0}', '∗': '*',
   'µ': '\\mu', 'Φ': '\\Phi', 'η': '\\eta', 'ζ': '\\zeta', 'ξ': '\\xi', 'ψ': '\\psi', 'Γ': '\\Gamma', 'Θ': '\\Theta', 'Λ': '\\Lambda', 'Π': '\\Pi', 'Ω': '\\Omega',
-  '↑': '\\uparrow', '↓': '\\downarrow', '↔': '\\leftrightarrow', '⇄': '\\leftrightarrow', '∝': '\\propto', '⋯': '\\cdots', '▶': '\\triangleright', '✔': '\\surd', '✖': '\\times',
+  '↑': '\\uparrow', '↓': '\\downarrow', '↔': '\\leftrightarrow', '⇄': '\\leftrightarrow', '∝': '\\propto', '⋯': '\\cdots', '▶': '\\triangleright', '✔': '\\surd', '✖': '\\times', '†': '\\dagger',
   ...Object.fromEntries([...'₀₁₂₃₄₅₆₇₈₉'].map((c, i) => [c, `{}_{${i}}`])),
 }
 

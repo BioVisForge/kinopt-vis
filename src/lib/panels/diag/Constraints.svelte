@@ -15,7 +15,7 @@
   const rows = $derived.by<TolRow[]>(() => {
     if (!t) return []
     const C = str(t, 'check'), L = str(t, 'label'), R = num(t, 'residual'), T = num(t, 'tolerance'), P = bool(t, 'passed')
-    return Array.from({ length: t.rows }, (_, i) => ({ group: NAMES[C[i]!] ?? C[i]!, label: L[i]!, residual: R[i], tolerance: T[i], passed: P[i] === true }))
+    return Array.from({ length: t.rows }, (_, i) => ({ group: NAMES[C[i]!] ?? C[i]!, label: bundle.names.text(L[i]!), residual: R[i], tolerance: T[i], passed: P[i] === true }))
   })
   $effect(() => {
     report.rows = rows.map((r) => ({ check: r.group, label: r.label, residual: r.residual, tolerance: r.tolerance, passed: r.passed }))

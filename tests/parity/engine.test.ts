@@ -1,6 +1,6 @@
 /**
  * Parity of the in-browser KinOpt model (src/lib/resim) with KinOpt itself:
- * 1. unchanged weights reproduce the bundle's own tables (written by KinOpt 0.11.0);
+ * 1. unchanged weights reproduce the bundle's own tables (written by KinOpt 0.11.0 and 0.12.0);
  * 2. every scenario of tests/reference/scenarios.json (edits, knockouts, starts, transforms) matches the results of
  *    KinOpt's kinopt.analysis functions on the same edits (tests/reference/compute_reference.py).
  * Tolerance |Δ| ≤ 1e-12 · max(1, |x|); names, ranks and nulls exactly.
@@ -35,7 +35,7 @@ async function open(name: string) {
   return { b, r: await loadResim(b) }
 }
 
-describe.each(['synthetic', 'synthetic-clip', 'synthetic-softplus'])('engine reproduces the bundle tables of %s', (fx) => {
+describe.each(['synthetic', 'synthetic-clip', 'synthetic-softplus', '1.1/example', '1.1/limits'])('engine reproduces the bundle tables of %s', (fx) => {
   it('estimated (run transform), kinase_activity, contributions', async () => {
     const { b, r } = await open(fx)
     expect(r.notes).toEqual([])
@@ -114,12 +114,12 @@ interface Ref {
   time: number[]
   scenarios: { id: string; edits: Edit[]; transform: Transform; prediction: any[]; activity: any[]; contributions: any[]; knockouts: any[]; dominance: any[]; fragility: any[]; edge_load: any[]; control_dag: Record<string, any[]> }[]
 }
-const ref: Ref = JSON.parse(readFileSync(resolve(__dirname, '../reference/scenarios.json'), 'utf8'))
+const refs = [['synthetic', 'scenarios.json', '0.11.0'], ['1.1/limits', 'scenarios-1.1.json', '0.12.0']].map(([fixture, file, version]) => ({ fixture, version, ref: JSON.parse(readFileSync(resolve(__dirname, '../reference', file), 'utf8')) as Ref }))
 
-describe('scenarios match KinOpt (kinopt.analysis on the same edits)', () => {
-  it('reference was computed by kinopt 0.11.0', () => expect(ref.kinopt_version).toBe('0.11.0'))
+describe.each(refs)('scenarios match KinOpt $version (kinopt.analysis on the same edits of $fixture)', ({ fixture, version, ref }) => {
+  it('reference was computed by the pinned kinopt', () => expect(ref.kinopt_version).toBe(version))
   it.each(ref.scenarios.map((s) => [s.id, s] as const))('%s', async (_id, sc) => {
-    const { r } = await open('synthetic')
+    const { r } = await open(fixture)
     const input: ModelInput = applyEdits(r.input, sc.edits)
     const m = new Model(input)
     expect(m.time).toEqual(ref.time)
@@ -166,7 +166,7 @@ describe('scenarios match KinOpt (kinopt.analysis on the same edits)', () => {
 })
 
 import { knockoutMatrix } from '../../src/lib/resim/matrix'
-describe.each(['synthetic', 'synthetic-clip'])('knockout_matrix port reproduces the bundle grid of %s', (fx) => {
+describe.each(['synthetic', 'synthetic-clip', '1.1/limits'])('knockout_matrix port reproduces the bundle grid of %s', (fx) => {
   it('order, cells, nulls and selection', async () => {
     const { b } = await open(fx)
     const ko = await b.table('knockouts')
@@ -183,7 +183,7 @@ describe.each(['synthetic', 'synthetic-clip'])('knockout_matrix port reproduces 
 })
 
 import { startParams } from '../../src/lib/derive/starts'
-describe.each(['synthetic', 'synthetic-clip'])('per-start recomputation (%s)', (fx) => {
+describe.each(['synthetic', 'synthetic-clip', '1.1/limits'])('per-start recomputation (%s)', (fx) => {
   it("the selected start's parameters are the bundle's α and β, so its dominance is target_dominance", async () => {
     const { b, r } = await open(fx)
     const p = (await startParams(b)).filter((x) => x.start === b.meta.selectedStart)

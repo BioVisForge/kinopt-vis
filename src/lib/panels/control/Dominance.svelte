@@ -4,7 +4,6 @@
   import type { PanelProps } from '../types'
   import type { Table } from '../../model/types'
   import { num, str } from '../../transforms/table'
-  import { siteLabel } from '../common'
   import Loading from '../Loading.svelte'
 
   let { bundle, report }: PanelProps = $props()
@@ -15,7 +14,7 @@
   const cells = $derived.by(() => {
     if (!t) return []
     const P = str(t, 'protein'), S = str(t, 'psite'), W = str(t, 'window'), D = str(t, 'dominant_kinase'), SH = num(t, 'share')
-    return Array.from({ length: t.rows }, (_, i) => ({ site: siteLabel(P[i]!, S[i]), window: W[i]!, kinase: D[i], share: Number.isFinite(SH[i]) ? SH[i] : null }))
+    return Array.from({ length: t.rows }, (_, i) => ({ site: bundle.names.site(P[i]!, S[i]), window: W[i]!, kinase: D[i] && bundle.names.protein(D[i]!), share: Number.isFinite(SH[i]) ? SH[i] : null }))
   })
   const sites = $derived([...new Set(cells.map((c) => c.site))].slice(0, 120))
   $effect(() => {

@@ -16,7 +16,7 @@
   })
 </script>
 
-{#if !unknown.length}<p class="none" data-testid="no-other-tables">None: every table of this bundle has a panel.</p>{/if}
+{#if !unknown.length}<p class="none" data-testid="no-other-tables">None: this viewer knows every table of this bundle.</p>{/if}
 {#each unknown as f (f.path)}
   <h4>{f.table} <span class="dim">({f.rows ?? '?'} rows)</span></h4>
   <RawRows rows={data[f.table!] ?? []} caption={`Table ${f.table}`} />

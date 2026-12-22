@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "kinopt-vis: offline viewer for KinOpt run bundles"
 type: software
-version: "0.2.0"
-date-released: "2026-12-01"
+version: "0.12.0"
+date-released: "2026-12-22"
 doi: "10.5281/zenodo.24690642"
 authors:
   - family-names: "Mishra"
@@ -16,8 +16,8 @@ references:
   - type: software
     title: "KinOpt"
     repository-code: "https://github.com/bibymaths/KinOpt"
-    version: "0.11.0"
-    doi: "10.5281/zenodo.24686728"
+    version: "0.12.0"
+    doi: "10.5281/zenodo.25543471"
 keywords:
   - "kinopt"
   - "phosphoproteomics"

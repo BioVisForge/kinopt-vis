@@ -2,7 +2,6 @@
 import type { LoadedBundle } from '../model/bundle'
 import { bool, num, str } from '../transforms/table'
 import { sha256Hex } from '../io/sha256'
-import { siteLabel } from '../panels/common'
 
 export interface StartRow {
   start: number
@@ -30,11 +29,23 @@ export async function startRows(b: LoadedBundle): Promise<StartRow[]> {
   }))
 }
 
+/** Relative objective gap up to which an accepted start counts as near-best. */
+export const NEAR_BEST = 1e-3
+
+/** Accepted starts whose objective is within `rel` of the best accepted one. "Accepted" alone does not mean "as good as the best". */
+export function nearBestStarts(rows: StartRow[], rel = NEAR_BEST): Set<number> {
+  const ok = rows.filter((r) => r.accepted && r.objective !== null)
+  const best = Math.min(...ok.map((r) => r.objective!))
+  return new Set(ok.filter((r) => r.objective! <= best + rel * Math.max(Math.abs(best), 1e-12)).map((r) => r.start))
+}
+
 export interface StartParam {
   start: number
   parameter: 'alpha' | 'beta'
   /** "α SUB1 S_10 ← ZK" or "β ZK S_1" */
   label: string
+  /** The same with ids, for exports. */
+  id: string
   protein: string | null
   psite: string | null
   kinase: string
@@ -47,7 +58,8 @@ export async function startParams(b: LoadedBundle): Promise<StartParam[]> {
   const S = num(t, 'start'), P = str(t, 'parameter'), PR = str(t, 'protein'), PS = str(t, 'psite'), K = str(t, 'kinase'), C = str(t, 'component'), V = num(t, 'value')
   return Array.from({ length: t.rows }, (_, i) => ({
     start: S[i], parameter: P[i] as 'alpha' | 'beta', protein: PR[i], psite: PS[i], kinase: K[i]!, component: C[i], value: V[i],
-    label: P[i] === 'alpha' ? `α ${siteLabel(PR[i]!, PS[i])} ← ${K[i]}` : `β ${K[i]} ${C[i] ?? '(protein)'}`,
+    label: P[i] === 'alpha' ? `α ${b.names.site(PR[i]!, PS[i], true)} ← ${b.names.protein(K[i]!)}` : `β ${b.names.protein(K[i]!)} ${C[i] ?? '(protein)'}`,
+    id: P[i] === 'alpha' ? `alpha ${PR[i]} ${PS[i] ?? '(protein)'} ${K[i]}` : `beta ${K[i]} ${C[i] ?? '(protein)'}`,
   }))
 }
 

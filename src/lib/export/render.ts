@@ -24,6 +24,12 @@ export interface ExportTarget {
   commits: string[]
   /** Any source bundle was opened unverified: every export says so (decision 3). */
   unverified?: boolean
+  /** Licences of the source bundles (provenance). */
+  licences?: string
+  /** Notes for the caption and the data file: conditional α, loss, prior, licence limits. */
+  notes?: string[]
+  /** Prepares the data rows for the file (adds the ids beside the names). */
+  prepareRows?: (rows: Record<string, unknown>[]) => Record<string, unknown>[]
   /** CSV rows (the plotted data) and column units */
   report?: PanelReport
   units?: Record<string, string>

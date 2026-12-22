@@ -1,6 +1,6 @@
 {
   "name": "kinopt-vis",
-  "version": "0.2.0",
+  "version": "0.12.0",
   "private": true,
   "description": "Offline single-file viewer, run comparison and what-if for KinOpt run bundles.",
   "license": "BSD-3-Clause",

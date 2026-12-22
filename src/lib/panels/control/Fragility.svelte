@@ -4,7 +4,7 @@
   import type { PanelProps } from '../types'
   import type { Table } from '../../model/types'
   import { num, str } from '../../transforms/table'
-  import { histogram, siteLabel } from '../common'
+  import { histogram } from '../common'
   import Loading from '../Loading.svelte'
 
   let { bundle, report, view }: PanelProps & { view: 'dist' | 'top' } = $props()
@@ -15,7 +15,7 @@
   const rows = $derived.by(() => {
     if (!t) return []
     const P = str(t, 'protein'), S = str(t, 'psite'), F = num(t, 'fragility'), D = str(t, 'dominant_kinase'), N = num(t, 'n_kinases')
-    return Array.from({ length: t.rows }, (_, i) => ({ site: siteLabel(P[i]!, S[i]), fragility: Number.isFinite(F[i]) ? F[i] : null, dominant: D[i], n: N[i] }))
+    return Array.from({ length: t.rows }, (_, i) => ({ site: bundle.names.site(P[i]!, S[i]), fragility: Number.isFinite(F[i]) ? F[i] : null, dominant: D[i] && bundle.names.protein(D[i]!), n: N[i] }))
   })
   const vals = $derived(rows.filter((r) => r.fragility !== null).map((r) => r.fragility!))
   const bins = $derived(histogram(vals, 35))

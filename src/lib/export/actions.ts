@@ -8,6 +8,7 @@ import { download } from './figure'
 import { exportTarget, type Format, type ExportFile } from './formats'
 import { FitError, type FitIssue } from './compose'
 import type { ExportTarget } from './render'
+import { bundleLicences, exportNotes } from '../derive/notes'
 import { exportFilename, loadSettings, type ExportSettings } from './settings'
 
 /** Column units from the bundle's table definitions (CSV header). */
@@ -33,6 +34,9 @@ export function panelTarget(def: PanelDef, b: LoadedBundle): ExportTarget {
     bundleIds: [b.meta.bundleId],
     commits: [producerOf(b)],
     unverified: !b.verified,
+    licences: bundleLicences(b) ?? undefined,
+    notes: exportNotes(b, def),
+    prepareRows: (rows) => b.names.withIds(rows),
     units: unitsFor(def, b),
     tikz: def.tikz,
   }

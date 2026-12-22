@@ -5,6 +5,7 @@
 import type { Table } from '../model/types'
 import { num, str } from '../transforms/table'
 import { siteKey, siteLabel } from '../panels/common'
+import type { Names } from '../model/names'
 
 export interface SitePoint {
   key: string
@@ -19,7 +20,8 @@ export interface SitePoint {
 
 const val = (x: number) => (Number.isFinite(x) ? x : null)
 
-export function sitePoints(observed: Table, estimated: Table): SitePoint[] {
+export function sitePoints(observed: Table, estimated: Table, names?: Names): SitePoint[] {
+  const labelOf = (p: string, s: string | null) => names?.site(p, s) ?? siteLabel(p, s)
   const ests = new Map<string, number | null>()
   {
     const E = str(estimated, 'entity'), S = str(estimated, 'site'), T = num(estimated, 'time'), V = num(estimated, 'value')
@@ -34,7 +36,7 @@ export function sitePoints(observed: Table, estimated: Table): SitePoint[] {
     seen.add(id)
     const obs = val(V[i])
     const est = ests.has(id) ? ests.get(id)! : null
-    out.push({ key, site: siteLabel(E[i]!, S[i]), protein: E[i]!, psite: S[i], time: T[i], obs, est, resid: obs !== null && est !== null ? obs - est : null })
+    out.push({ key, site: labelOf(E[i]!, S[i]), protein: E[i]!, psite: S[i], time: T[i], obs, est, resid: obs !== null && est !== null ? obs - est : null })
   }
   // estimated points without an observed row (kept: they are part of the fit's output)
   {
@@ -42,7 +44,7 @@ export function sitePoints(observed: Table, estimated: Table): SitePoint[] {
     for (let i = 0; i < estimated.rows; i++) {
       const key = siteKey(E2[i]!, S2[i])
       if (seen.has(`${key}@${T2[i]}`)) continue
-      out.push({ key, site: siteLabel(E2[i]!, S2[i]), protein: E2[i]!, psite: S2[i], time: T2[i], obs: null, est: val(V2[i]), resid: null })
+      out.push({ key, site: labelOf(E2[i]!, S2[i]), protein: E2[i]!, psite: S2[i], time: T2[i], obs: null, est: val(V2[i]), resid: null })
     }
   }
   return out.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : a.time - b.time))
@@ -91,10 +93,10 @@ export function residualsByTime(points: SitePoint[]): { time: number; n: number;
 
 const cache = new WeakMap<object, Promise<SitePoint[]>>()
 /** Site points of a bundle, computed once per bundle. */
-export function loadSitePoints(b: { table(n: string): Promise<Table> }): Promise<SitePoint[]> {
+export function loadSitePoints(b: { names?: Names; table(n: string): Promise<Table> }): Promise<SitePoint[]> {
   let p = cache.get(b)
   if (!p) {
-    p = Promise.all([b.table('observed'), b.table('estimated')]).then(([o, e]) => sitePoints(o, e))
+    p = Promise.all([b.table('observed'), b.table('estimated')]).then(([o, e]) => sitePoints(o, e, b.names))
     cache.set(b, p)
   }
   return p

@@ -14,7 +14,7 @@
   const cells = $derived.by(() => {
     if (!t) return []
     const K = str(t, 'kinase'), T = num(t, 'time'), A = num(t, 'activity')
-    return Array.from({ length: t.rows }, (_, i) => ({ kinase: K[i]!, t: String(T[i]), time: T[i], activity: A[i] })).filter((c) => Number.isFinite(c.activity))
+    return Array.from({ length: t.rows }, (_, i) => ({ kinase: bundle.names.protein(K[i]!), t: String(T[i]), time: T[i], activity: A[i] })).filter((c) => Number.isFinite(c.activity))
   })
   const times = $derived([...new Set(cells.map((c) => c.time))].sort((a, b) => a - b).map(String))
   const kinases = $derived([...new Set(cells.map((c) => c.kinase))])

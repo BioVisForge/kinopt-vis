@@ -33,7 +33,7 @@
     const { co } = tabs
     const P = str(co, 'protein'), S = str(co, 'psite'), K = str(co, 'kinase'), T = num(co, 'time'), C = num(co, 'contribution')
     const out: { kinase: string; time: number; value: number | null; rank: number }[] = []
-    for (let i = 0; i < co.rows; i++) if (siteKey(P[i]!, S[i]) === key) out.push({ kinase: K[i]!, time: T[i], value: Number.isFinite(C[i]) ? C[i] : null, rank: ranks.get(K[i]!) ?? NaN })
+    for (let i = 0; i < co.rows; i++) if (siteKey(P[i]!, S[i]) === key) out.push({ kinase: bundle.names.protein(K[i]!), time: T[i], value: Number.isFinite(C[i]) ? C[i] : null, rank: ranks.get(K[i]!) ?? NaN })
     return out.sort((a, b) => (a.kinase < b.kinase ? -1 : a.kinase > b.kinase ? 1 : a.time - b.time))
   })
   const transform = $derived((bundle.meta.modelVariant ?? 'none') as Transform)

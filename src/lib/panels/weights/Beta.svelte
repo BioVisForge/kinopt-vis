@@ -19,7 +19,7 @@
   const tol = 1e-9
   const data = $derived(
     (rows ?? [])
-      .filter((r) => scope === 'all' || r.kinase === app.ctx.kinase || (!app.ctx.kinase && r.kinase === rows?.[0]?.kinase))
+      .filter((r) => scope === 'all' || r.kinaseId === app.ctx.kinase || (!app.ctx.kinase && r.kinaseId === rows?.[0]?.kinaseId))
       .map((r) => ({ ...r, label: `${r.kinase} · ${r.component}`, status: !Number.isFinite(r.beta) ? 'missing' : r.beta <= r.lower + tol || r.beta >= r.upper - tol ? 'at a bound' : r.beta < 0 ? 'negative' : 'positive' })),
   )
   // share of Σ|β| carried by the kinase's protein row (vs its sites)
@@ -39,7 +39,7 @@
   $effect(() => {
     report.rows = (rows ?? []).map((r) => ({ kinase: r.kinase, component: r.component, beta: r.beta, lower: r.lower, upper: r.upper }))
     const neg = (rows ?? []).filter((r) => r.beta < 0).length
-    report.notes = [`β per component with its bounds (grey rule); Σβ = 1 per kinase. ${neg} negative β (a site that lowers the activity). Right: share of Σ|β| carried by the protein row vs the sites.`]
+    report.notes = [`β per component with its bounds (grey rule); Σβ = 1 per kinase. ${neg} negative β ${bundle.meta.betaSign ? '(the component counts against the activity: a fitted coefficient, not evidence of inhibition)' : '(a site that lowers the activity)'}. Right: share of Σ|β| carried by the protein row vs the sites.`]
   })
 </script>
 

@@ -21,7 +21,7 @@
   const rows = $derived.by(() => {
     if (!t) return []
     const K = str(t, 'kinase'), N = num(t, 'n_targets'), L = num(t, 'total_load_auc_abs'), F = num(t, 'frac_beta_at_bound')
-    return Array.from({ length: t.rows }, (_, i) => ({ kinase: K[i]!, n: N[i], load: Number.isFinite(L[i]) ? L[i] : null, frac: Number.isFinite(F[i]) ? F[i] : null, sel: K[i] === app.ctx.kinase ? 'selected' : 'other' }))
+    return Array.from({ length: t.rows }, (_, i) => ({ kinase: bundle.names.protein(K[i]!), n: N[i], load: Number.isFinite(L[i]) ? L[i] : null, frac: Number.isFinite(F[i]) ? F[i] : null, sel: K[i] === app.ctx.kinase ? 'selected' : 'other' }))
   })
   const top = $derived(rows.filter((r) => r.load !== null).sort((a, b) => b.load! - a.load!).slice(0, 25))
   $effect(() => {

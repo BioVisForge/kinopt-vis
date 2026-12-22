@@ -5,6 +5,7 @@
   import type { Table } from '../../model/types'
   import { num, str } from '../../transforms/table'
   import { siteKey, fmt } from '../common'
+  import { CONDITIONAL_MARK } from '../../model/names'
   import { app } from '../../ui/state.svelte'
   import Loading from '../Loading.svelte'
 
@@ -17,11 +18,11 @@
     if (!t) return []
     const P = str(t, 'protein'), S = str(t, 'psite'), K = str(t, 'kinase'), A = num(t, 'alpha'), L = num(t, 'edge_load_auc_abs'), R = num(t, 'rank_in_target')
     const out = []
-    for (let i = 0; i < t.rows; i++) if (siteKey(P[i]!, S[i]) === app.ctx.site) out.push({ kinase: K[i]!, alpha: A[i], load: Number.isFinite(L[i]) ? L[i] : null, rank: R[i], lbl: `α ${fmt(A[i], 3)}` })
+    for (let i = 0; i < t.rows; i++) if (siteKey(P[i]!, S[i]) === app.ctx.site) out.push({ site: bundle.names.site(P[i]!, S[i]), kinase: bundle.names.protein(K[i]!), alpha: A[i], load: Number.isFinite(L[i]) ? L[i] : null, rank: R[i], lbl: `α ${fmt(A[i], 3)}${bundle.names.isConditional(P[i]!, S[i]) ? CONDITIONAL_MARK : ''}` })
     return out.sort((a, b) => a.rank - b.rank)
   })
   $effect(() => {
-    report.rows = rows.map((r) => ({ kinase: r.kinase, alpha: r.alpha, edge_load_auc_abs: r.load, rank_in_target: r.rank }))
+    report.rows = rows.map((r) => ({ site: r.site, kinase: r.kinase, alpha: r.alpha, edge_load_auc_abs: r.load, rank_in_target: r.rank }))
     report.notes = ['AUC (normalised time) of |α_ik a_k(t)| per kinase of the selected site, ranked; the decomposition shows the top-ranked contributions.']
   })
 </script>

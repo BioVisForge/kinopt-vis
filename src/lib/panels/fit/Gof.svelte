@@ -46,7 +46,7 @@
   <Plot zoom height={380} grid inset={6} aspectRatio={1} x={{ label: 'Observed' }} y={{ label: 'Estimated' }} color={{ legend: true, scheme: { 'selected site': '#D55E00', 'other sites': '#0072B2' } }}>
     <Line data={lines} x="x" y="y" z="k" stroke={(d: any) => (d.k === 'identity' ? '#555' : d.k.includes('95') ? '#d62728' : '#888')} strokeDasharray={(d: any) => (d.k === 'identity' ? 'none' : d.k.includes('95') ? '5 3' : '1 3')} />
     <Dot canvas={pts.length > CANVAS_MIN} data={pts} x="obs" y="est" fill="selected" r={3} opacity={0.75} />
-    <Text data={labels} x="obs" y="est" text="protein" dy={-9} fontSize={9} />
+    <Text data={labels} x="obs" y="est" text={(d: any) => bundle.names.protein(d.protein)} dy={-9} fontSize={9} />
     {#if brush.enabled}<Rect {...brush} opacity={0.08} />{/if}
     <Brush bind:brush constrainToDomain stroke={false} />
   </Plot>

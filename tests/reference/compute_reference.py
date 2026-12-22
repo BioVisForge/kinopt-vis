@@ -8,7 +8,8 @@ Writes tests/reference/scenarios.json (edits and results). The parity test (test
 same edits with the TypeScript engine and compares.
 
 Usage: python tests/reference/compute_reference.py [--bundle tests/fixtures/synthetic.kinopt.zip]
-Needs: kinopt==0.11.0 (tests/requirements-fixtures.txt).
+       (bundle 1.1) … --bundle tests/fixtures/1.1/limits.kinopt.zip --out tests/reference/scenarios-1.1.json
+Needs: kinopt==0.11.0 (tests/requirements-fixtures.txt), or 0.12.0 (tests/requirements-fixtures-1.1.txt) for bundle 1.1.
 """
 from __future__ import annotations
 

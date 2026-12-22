@@ -125,8 +125,10 @@ export interface Provenance {
   panelId: string
   viewerVersion: string
   exportDate: string
+  /** Licences of the network (and prior) a bundle was fitted with. */
+  licences?: string
 }
 
 export function provenanceText(p: Provenance): string {
-  return `${p.unverified ? 'UNVERIFIED · ' : ''}bundle ${p.bundleIds.map((b) => b.slice(0, 13)).join(' vs ')} · ${p.commits.join(' vs ')} · panel ${p.panelId} · kinopt-vis ${p.viewerVersion}`
+  return `${p.unverified ? 'UNVERIFIED · ' : ''}bundle ${p.bundleIds.map((b) => b.slice(0, 13)).join(' vs ')} · ${p.commits.join(' vs ')} · panel ${p.panelId} · kinopt-vis ${p.viewerVersion}${p.licences ? ` · network licence ${p.licences}` : ''}`
 }

@@ -18,7 +18,7 @@ export interface ExportFile {
 }
 
 export function provenanceOf(t: ExportTarget): Provenance {
-  return { bundleIds: t.bundleIds, commits: t.commits, unverified: !!t.unverified, panelId: t.id, viewerVersion: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev', exportDate: new Date().toISOString() }
+  return { bundleIds: t.bundleIds, commits: t.commits, unverified: !!t.unverified, panelId: t.id, viewerVersion: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev', exportDate: new Date().toISOString(), ...(t.licences ? { licences: t.licences } : {}) }
 }
 
 export function rasterNote(r: Rendered, dpi: number): string[] {
@@ -29,7 +29,7 @@ export function rasterNote(r: Rendered, dpi: number): string[] {
 }
 
 function compose(t: ExportTarget, r: Rendered, s: ExportSettings, embedFont = true): Composed {
-  return span('export compose', t.id, () => composeSvg(r.figure, s, { title: t.title, caption: t.caption, provenance: provenanceOf(t), notes: [...rasterNote(r, s.dpi), ...viewNote(t, s)] }, embedFont))
+  return span('export compose', t.id, () => composeSvg(r.figure, s, { title: t.title, caption: t.caption, provenance: provenanceOf(t), notes: [...(t.notes ?? []), ...rasterNote(r, s.dpi), ...viewNote(t, s)] }, embedFont))
 }
 
 /** "Export current view": the caption states the ranges shown (nothing when no plot is zoomed). */
@@ -73,6 +73,7 @@ export async function svgToPng(c: Composed, s: ExportSettings, prov: Provenance)
       textChunk('bundle_id', prov.bundleIds.join(' vs ')),
       textChunk('producer', prov.commits.join(' vs ')),
       ...(prov.unverified ? [textChunk('integrity', 'UNVERIFIED: a source bundle failed its integrity checks')] : []),
+      ...(prov.licences ? [textChunk('network_licence', prov.licences)] : []),
       textChunk('panel_id', prov.panelId),
       textChunk('Software', `kinopt-vis ${prov.viewerVersion}`),
       textChunk('Comment', provenanceText(prov)),
@@ -119,6 +120,8 @@ export function csvWithHeader(t: ExportTarget, prov: Provenance, rows: Record<st
     `# viewer_version: ${prov.viewerVersion}`,
     `# export_date: ${prov.exportDate}`,
     `# definition: ${t.caption.replace(/\n/g, ' ')}`,
+    ...(prov.licences ? [`# network_licence: ${prov.licences}`] : []),
+    ...(t.notes ?? []).map((n) => `# note: ${n}`),
     `# units: ${cols.map((c) => `${c}=${t.units?.[c] ?? ''}`).join('; ')}`,
     `# empty field = null (missing value, never zero)`,
   ]
@@ -146,7 +149,7 @@ async function renderAs(t: ExportTarget, fmt: Format, s: ExportSettings): Promis
   const name = (ext: string) => exportFilename(t.id, t.bundleIds, ext)
   const r = await spanAsync('export render', t.id, () => renderOffscreen(t, s))
   try {
-    if (fmt === 'csv') return { name: name('csv'), data: enc(csvWithHeader(t, prov, t.report?.rows.length ? t.report.rows : r.report.rows)), mime: 'text/csv' }
+    if (fmt === 'csv') return { name: name('csv'), data: enc(csvWithHeader(t, prov, (t.prepareRows ?? ((x) => x))(t.report?.rows.length ? t.report.rows : r.report.rows))), mime: 'text/csv' }
     if (fmt === 'svg') return { name: name('svg'), data: enc(compose(t, r, s, s.svgEmbedFont).svg), mime: 'image/svg+xml' }
     if (fmt === 'png') {
       const c = compose(t, r, s, true)

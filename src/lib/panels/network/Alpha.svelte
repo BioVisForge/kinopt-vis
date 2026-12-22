@@ -37,6 +37,11 @@
     for (let i = 0; i < n.rows; i++) m.set(N[i]!, { kind: K[i]!, degree: D[i], dominant: DOM[i] })
     return m
   })
+  /** "P04637" or "P04637|S_15" (network_nodes.node) as a label */
+  const label = (id: string, mark = false) => {
+    const [p, s] = id.split('|')
+    return s ? bundle.names.site(p, s, mark) : bundle.names.protein(id)
+  }
   const layout = $derived(bipartite(edges.map((x) => ({ from: x.kinase, to: x.target }))))
   const pos = $derived(new Map([...layout.left, ...layout.right].map((p) => [p.id, p])))
   const maxW = $derived(Math.max(1e-12, ...edges.map((x) => (Number.isFinite(x.weight) ? x.weight : 0))))
@@ -53,12 +58,16 @@
     [...layout.left, ...layout.right].map((p) => {
       const info = nodeInfo.get(p.id)
       const isK = p.x === 0
-      return { ...p, kind: isK ? 'kinase' : 'target', r: 4 + 2 * Math.log1p(info?.degree ?? 0), fill: isK ? (info?.dominant ? 'dominant kinase' : 'kinase') : 'target', sel: isK ? p.id === app.ctx.kinase : false, label: p.id.replace('|', ' ') }
+      return { ...p, kind: isK ? 'kinase' : 'target', r: 4 + 2 * Math.log1p(info?.degree ?? 0), fill: isK ? (info?.dominant ? 'dominant kinase' : 'kinase') : 'target', sel: isK ? p.id === app.ctx.kinase : false, label: label(p.id, true) }
     }),
   )
+  const isConditional = (target: string) => {
+    const [p, s] = target.split('|')
+    return bundle.names.isConditional(p, s ?? null)
+  }
   const COL = { activating: '#009E73', suppressing: '#D55E00', 'no sign': '#999999' }
   $effect(() => {
-    report.rows = edges.map((x) => ({ kinase: x.kinase, target: x.target, alpha: x.alpha, delta_auc_abs: Number.isFinite(x.delta) ? x.delta : null, sign: Number.isFinite(x.sign) ? x.sign : null }))
+    report.rows = edges.map((x) => ({ kinase: bundle.names.protein(x.kinase), target: bundle.names.hasIds ? label(x.target) : x.target, ...bundle.names.idColumn(`${x.kinase} ${x.target}`), alpha: x.alpha, ...(bundle.names.hasIds ? { conditional: isConditional(x.target) } : {}), delta_auc_abs: Number.isFinite(x.delta) ? x.delta : null, sign: Number.isFinite(x.sign) ? x.sign : null }))
     report.notes = [`Kinases (left) → targets (right). Width 1 + 6·w/max(w) in four classes, w = ${mode === 'alpha' ? '|α|' : '|ΔAUC|'}; colour: knockout sign (green activating, red suppressing, grey none). Kinase nodes filled dark are the dominant kinase of some target (network_nodes.is_dominant); node size grows with the degree. Layout: two columns ordered by barycentres.`]
   })
 </script>

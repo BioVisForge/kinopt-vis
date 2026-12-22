@@ -5,6 +5,7 @@
    * with the baseline, differences shaded. Control layout from phoskintime-vis src/lib/ui/WhatIf.svelte (see NOTICE);
    * computation in the browser instead of an engine.
    */
+  import { downloadHeader } from '../derive/notes'
   import { Plot, Line, Dot, DifferenceY, BarX, RuleX } from '../plot'
   import { app } from './state.svelte'
   import { canResim, loadResim, type ResimBundle } from '../resim/load'
@@ -12,11 +13,14 @@
   import type { Edit } from '../resim/scenario'
   import type { Transform } from '../resim/engine'
   import { startParams, type StartParam } from '../derive/starts'
-  import { fmt, siteLabel, siteKey, symlogTicks } from '../panels/common'
+  import { fmt, siteKey, symlogTicks } from '../panels/common'
   import { num, str, toCsv } from '../transforms/table'
   import { download } from '../export/figure'
 
   const b = $derived(app.active)
+  /** Labels only: the model and the edits (also those in the URL) use the ids. */
+  const siteLabel = (p: string, s: string | null) => b?.names.site(p, s) ?? ''
+  const name = (k: string) => b?.names.protein(k) ?? k
   let res = $state.raw<ResimBundle | null>(null)
   let observed = $state.raw<Map<string, Float64Array>>(new Map())
   let bounds = $state.raw<Map<string, [number, number]>>(new Map())
@@ -84,11 +88,11 @@
     const site = { protein: sel.protein, psite: sel.psite }
     let e: Edit | null = null
     if (kind === 'edge-ko') {
-      if (!sel.kinases.includes(kinase)) return void (app.toast = `${kinase} has no edge to ${siteLabel(sel.protein, sel.psite || null)}`)
+      if (!sel.kinases.includes(kinase)) return void (app.toast = `${name(kinase)} has no edge to ${siteLabel(sel.protein, sel.psite || null)}`)
       e = { op: 'alpha', ...site, kinase, value: 0, renormalize: true }
     } else if (kind === 'kinase-ko') e = { op: 'knockout_kinase', kinase }
     else if (kind === 'alpha') {
-      if (!sel.kinases.includes(kinase)) return void (app.toast = `${kinase} has no edge to ${siteLabel(sel.protein, sel.psite || null)}`)
+      if (!sel.kinases.includes(kinase)) return void (app.toast = `${name(kinase)} has no edge to ${siteLabel(sel.protein, sel.psite || null)}`)
       e = { op: 'alpha', ...site, kinase, value, renormalize: renorm }
     } else if (kind === 'beta') e = { op: 'beta', kinase, component: betaComp || comps[0] || '', value, renormalize: renorm }
     else if (kind === 'inhibit') e = { op: 'inhibit', kinase, factor }
@@ -99,10 +103,10 @@
     if (e) edits = [...edits, e]
   }
   const describe = (e: Edit) =>
-    e.op === 'alpha' ? (e.value === 0 && e.renormalize ? `knock out ${e.kinase} → ${siteLabel(e.protein, e.psite || null)}` : `α ${siteLabel(e.protein, e.psite || null)} ← ${e.kinase} = ${e.value}${e.renormalize ? ' (others renormalised)' : ''}`)
-    : e.op === 'beta' ? `β ${e.kinase} ${e.component || '(protein)'} = ${e.value}${e.renormalize ? ' (others renormalised)' : ''}`
-    : e.op === 'knockout_kinase' ? `knock out ${e.kinase} everywhere`
-    : e.op === 'inhibit' ? `inhibit ${e.kinase} × ${e.factor}` : `weights of start ${e.start ?? '?'}`
+    e.op === 'alpha' ? (e.value === 0 && e.renormalize ? `knock out ${name(e.kinase)} → ${siteLabel(e.protein, e.psite || null)}` : `α ${siteLabel(e.protein, e.psite || null)} ← ${name(e.kinase)} = ${e.value}${e.renormalize ? ' (others renormalised)' : ''}`)
+    : e.op === 'beta' ? `β ${name(e.kinase)} ${e.component || '(protein)'} = ${e.value}${e.renormalize ? ' (others renormalised)' : ''}`
+    : e.op === 'knockout_kinase' ? `knock out ${name(e.kinase)} everywhere`
+    : e.op === 'inhibit' ? `inhibit ${name(e.kinase)} × ${e.factor}` : `weights of start ${e.start ?? '?'}`
   const curve = $derived.by(() => {
     if (!result || !sel) return []
     const c = result.curves.get(`${sel.protein}\u0000${sel.psite}`)
@@ -115,9 +119,9 @@
     return o ? result.time.map((t, i) => ({ time: t, value: o[i] })).filter((r) => Number.isFinite(r.value)) : []
   })
   const dmax = $derived(Math.max(1e-9, ...(result?.sites ?? []).map((x) => Math.abs(x.deltaAuc)).filter(Number.isFinite)))
-  const changed = $derived((result?.sites ?? []).map((s) => ({ ...s, site: siteLabel(s.protein, s.psite || null) })).sort((x, y) => Math.abs(y.deltaAuc) - Math.abs(x.deltaAuc)))
+  const changed = $derived((result?.sites ?? []).map((s) => ({ ...s, site: siteLabel(s.protein, s.psite || null), dominantBefore: s.dominantBefore && name(s.dominantBefore), dominantAfter: s.dominantAfter && name(s.dominantAfter) })).sort((x, y) => Math.abs(y.deltaAuc) - Math.abs(x.deltaAuc)))
   function csv() {
-    download('whatif.csv', new Blob([`# kinopt-vis what-if on ${b?.meta.bundleId}${b?.verified ? '' : ' (UNVERIFIED)'}\n# edits: ${edits.map(describe).join('; ') || 'none'}; transform ${result?.transform}\n# delta_auc_abs = baseline - modified of |AUC| (KinOpt's knockout sign)\n` + toCsv(changed.map((s) => ({ site: s.site, baseline_auc_abs: s.baselineAuc, modified_auc_abs: s.modifiedAuc, delta_auc_abs: s.deltaAuc, delta_peak_abs: s.deltaPeak, dominant_before: s.dominantBefore, dominant_after: s.dominantAfter, sum_alpha: s.sumAlpha })))], { type: 'text/csv' }))
+    download('whatif.csv', new Blob([`# kinopt-vis what-if on ${b?.meta.bundleId}${b?.verified ? '' : ' (UNVERIFIED)'}\n# edits: ${edits.map(describe).join('; ') || 'none'}; transform ${result?.transform}\n# delta_auc_abs = baseline - modified of |AUC| (KinOpt's knockout sign)\n` + (b ? downloadHeader(b) : '') + toCsv((b?.names.withIds ?? ((r) => r)).call(b?.names, changed.map((s) => ({ site: s.site, baseline_auc_abs: s.baselineAuc, modified_auc_abs: s.modifiedAuc, delta_auc_abs: s.deltaAuc, delta_peak_abs: s.deltaPeak, dominant_before: s.dominantBefore, dominant_after: s.dominantAfter, sum_alpha: s.sumAlpha }))))], { type: 'text/csv' }))
   }
 </script>
 
@@ -138,7 +142,7 @@
         <option value="inhibit">inhibit the kinase’s activity</option>
         {#if startIds.length}<option value="start">use another start’s weights</option>{/if}
       </select></label>
-      <span class="ctx">site <b>{sel ? siteLabel(sel.protein, sel.psite || null) : '—'}</b>, kinase <b>{kinase}</b> (context bar)</span>
+      <span class="ctx">site <b>{sel ? siteLabel(sel.protein, sel.psite || null) : '—'}</b>, kinase <b>{name(kinase)}</b> (context bar)</span>
       {#if kind === 'alpha' || kind === 'beta'}<label>value <input type="number" step="0.05" bind:value={value} style="width:6em" /></label><label><input type="checkbox" bind:checked={renorm} /> renormalise the others (Σ = 1)</label>{/if}
       {#if kind === 'beta'}<label>component <select bind:value={betaComp}>{#each comps as c}<option value={c}>{c || '(protein)'}</option>{/each}</select></label>{/if}
       {#if kind === 'inhibit'}<label>factor <input type="number" min="0" max="1" step="0.1" bind:value={factor} style="width:5em" /></label>{/if}
@@ -151,7 +155,7 @@
       {#if !edits.length}<li class="dim">No edits: the scenario equals the run.</li>{/if}
     </ol>
     <p><button onclick={() => ((edits = []), (transform = null))} disabled={!edits.length && !transform}>Reset</button> <button onclick={csv} data-testid="whatif-csv">Changes (CSV)</button></p>
-    {#if result.violations.length}<div class="warn" data-testid="whatif-violations"><b>Outside KinOpt’s constraints</b> (the fit never produces these weights):<ul>{#each result.violations.slice(0, 8) as v}<li>{v}</li>{/each}</ul></div>{/if}
+    {#if result.violations.length}<div class="warn" data-testid="whatif-violations"><b>Outside KinOpt’s constraints</b> (the fit never produces these weights):<ul>{#each result.violations.slice(0, 8) as v}<li>{b.names.text(v)}</li>{/each}</ul></div>{/if}
     {#if result.fit}
       <table class="tbl" data-testid="whatif-fit"><thead><tr><th></th><th scope="col">SSE</th><th scope="col">RMSE</th><th scope="col">R² (pooled, as KinOpt)</th></tr></thead>
         <tbody><tr><th scope="row">baseline</th><td>{fmt(result.fit.baseline.sse, 5)}</td><td>{fmt(result.fit.baseline.rmse, 4)}</td><td>{fmt(result.fit.baseline.r2, 4)}</td></tr>

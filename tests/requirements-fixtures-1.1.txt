@@ -1,0 +1,7 @@
+# Python needed to regenerate the bundle 1.1 fixtures (tests/fixtures/make_fixtures_11.py): the KinOpt release that
+# contracts/kinopt/1.1 is vendored from.
+kinopt==0.12.0
+pyarrow==24.0.0
+# pandas writes its version into the example's network Parquet files, whose sha256 KinOpt records
+pandas==3.1.2
+numpy==2.5.5

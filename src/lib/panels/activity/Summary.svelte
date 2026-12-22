@@ -19,10 +19,10 @@
     bundle.table('kinase_activity_summary').then((x) => (t = x))
   })
   const all = $derived((t ? tableRows(t) : []) as Record<string, unknown>[])
-  const shown = $derived([...all].filter((r) => r[metric] !== null).sort((a, b) => (b[metric] as number) - (a[metric] as number)).slice(0, 40).map((r) => ({ ...r, kinase: String(r.kinase), sel: r.kinase === app.ctx.kinase ? 'selected' : 'other' })))
+  const shown = $derived([...all].filter((r) => r[metric] !== null).sort((a, b) => (b[metric] as number) - (a[metric] as number)).slice(0, 40).map((r) => ({ ...r, kinase: bundle.names.protein(String(r.kinase)), sel: r.kinase === app.ctx.kinase ? 'selected' : 'other' })))
   const LABEL = { latent_auc_abs: '|AUC| of the activity (normalised time)', latent_peak_abs: 'Peak |activity|', frac_beta_at_bound: 'Fraction of β at a bound' } as const
   $effect(() => {
-    report.rows = all
+    report.rows = all.map((r) => ({ ...r, kinase: bundle.names.protein(String(r.kinase)) }))
     report.notes = [`Per kinase: β components, how many at a bound, the component with the largest share and the activity’s |AUC| and peak (the former activity-summary CSV, in full in the data view). ${t ? str(t, 'kinase').length : 0} kinases.`]
   })
 </script>

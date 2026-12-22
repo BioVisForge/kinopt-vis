@@ -156,7 +156,8 @@ def main() -> int:
         print(f"{sys.argv[2]} vs {sys.argv[3]}: {'no difference' if ok else 'DIFF'} (rtol {RTOL}, atol {RESIDUAL_ATOL})")
         return 0 if ok else 1
     committed, regenerated = Path(sys.argv[1]), Path(sys.argv[2])
-    za = sorted(p.relative_to(committed) for p in committed.rglob("*.kinopt.zip"))
+    # the 1.1 fixtures (tests/fixtures/1.1) come from another KinOpt version and are compared in their own run
+    za = sorted(r for r in (p.relative_to(committed) for p in committed.rglob("*.kinopt.zip")) if r.parts[0] != "1.1")
     zb = sorted(p.relative_to(regenerated) for p in regenerated.rglob("*.kinopt.zip"))
     print(f"excluded from the comparison: manifest {sorted(VOLATILE_MANIFEST)}, producer {sorted(VOLATILE_PRODUCER)}, "
           f"file {sorted(VOLATILE_FILE)}, columns {sorted(VOLATILE_COLUMNS)}, files by name only {BY_NAME_ONLY}; "

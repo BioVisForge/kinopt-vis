@@ -29,13 +29,16 @@ KinOpt run  ──▶  run bundle (<run>.kinopt/ or <run>.kinopt.zip)  ──▶
 - 49 panels in eight sections (Inputs & coverage, Fit quality, Kinase activities, α / β weights, Contributions &
   knockouts, Network, Starts & identifiability, Diagnostics), covering every figure KinOpt's former app and scripts drew
   ([plotting audit](docs/design/PLOT_AUDIT.md)).
-- The KinOpt model recomputed in the browser, parity-tested against KinOpt 0.11.0: what-if knockouts and edits, the
+- The KinOpt model recomputed in the browser, parity-tested against KinOpt 0.11.0 and 0.12.0: what-if knockouts and edits, the
   control DAG for any protein.
+- Bundle schema 1.0 (KinOpt 0.11) and 1.1 (KinOpt 0.12). In 1.1 bundles proteins have UniProt ids: plots show gene
+  symbols, data files both. Conditional α (†), the loss version and the network's licences are shown and exported.
 - Run comparison, exports (PNG, SVG, PDF, CSV, TikZ) with provenance, themes, command palette, keyboard access.
 - LaTeX-ready [TikZ / PGFPlots export](docs/tikz-export.md) of every plot panel, laid out for the journal column,
   page or slide you choose.
 
-Design: [docs/design/MAPPING.md](docs/design/MAPPING.md). The contract is vendored from KinOpt's `v0.11.0` release tag.
+Design: [docs/design/MAPPING.md](docs/design/MAPPING.md). The contracts (bundle schema 1.0 and 1.1) are
+vendored from KinOpt's release tags.
 
 ## Develop
 
@@ -51,7 +54,8 @@ npm run lint && npm run check
 ```
 
 Test fixtures are written by KinOpt itself on its synthetic example (no real data):
-`pip install -r tests/requirements-fixtures.txt && python tests/fixtures/make_fixtures.py`
+`pip install -r tests/requirements-fixtures.txt && python tests/fixtures/make_fixtures.py`, and for bundle 1.1
+`pip install -r tests/requirements-fixtures-1.1.txt && python tests/fixtures/make_fixtures_11.py`
 (see [tests/fixtures/SOURCE.md](tests/fixtures/SOURCE.md)). Code adapted from phoskintime-vis is listed in
 [NOTICE](NOTICE).
 
