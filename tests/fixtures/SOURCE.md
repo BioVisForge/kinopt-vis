@@ -23,7 +23,7 @@ script prints the list.
 
 ## Bundle schema 1.1 (`1.1/`)
 
-Written by KinOpt 0.12 on its shipped example, whose accessions, genes and values are invented, by
+Written by KinOpt 0.12.0 (`kinopt==0.12.0` from PyPI, tag `v0.12.0` = `ca77189`) on its shipped example, whose accessions, genes and values are invented, by
 `tests/fixtures/make_fixtures_11.py`:
 
 | File | What |

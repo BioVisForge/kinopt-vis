@@ -3,7 +3,7 @@
 All notable changes to kinopt-vis. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.12.0] - Unreleased
+## [0.12.0] - 2026-12-22
 
 The version jumps from 0.2.0 to 0.12.0 to match KinOpt 0.12.0, whose run bundles it reads. There are no versions in
 between.
